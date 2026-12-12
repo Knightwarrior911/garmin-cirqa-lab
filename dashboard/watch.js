@@ -1446,18 +1446,24 @@ async function get(url, options) {
 function syncStatus(s) {
   lastStatus = s;
   const running = syncPending || !!s.running;
-  $("refresh").disabled = running || !!s.busy;
-  $("refresh").textContent = running
-    ? "Syncing…"
-    : s.busy
-      ? "Busy…"
-      : "Sync";
+  const refreshBtn = $("refresh");
+  if (refreshBtn) {
+    refreshBtn.disabled = running || !!s.busy;
+    refreshBtn.textContent = running
+      ? "Syncing…"
+      : s.busy
+        ? "Busy…"
+        : "Sync";
+  }
   const t = overview.last_sync?.finished_at;
-  $("syncStatus").textContent = running
-    ? "Updating from Garmin Connect…"
-    : t
-      ? `Synced ${new Date(t).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}`
-      : "Not synced yet";
+  const statusEl = $("syncStatus");
+  if (statusEl) {
+    statusEl.textContent = running
+      ? "Updating from Garmin Connect…"
+      : t
+        ? `Synced ${new Date(t).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}`
+        : "Not synced yet";
+  }
   if (s.error) {
     $("error").hidden = false;
     $("error").textContent = s.error;
@@ -1512,7 +1518,7 @@ async function sync() {
     syncPending = false;
     await load();
     syncStatus(s);
-    if (s.cooldown_seconds && !s.running) {
+    if (s.cooldown_seconds && !s.running && $("syncStatus")) {
       $("syncStatus").textContent =
         `Next cloud refresh available in ${Math.ceil(s.cooldown_seconds / 60)} min`;
     }
