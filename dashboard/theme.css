@@ -134,6 +134,7 @@ main.app-shell {
   max-width: 1060px;
   margin: 0 auto;
   padding: 20px 28px 112px;
+  overflow-x: clip;
 }
 
 /* Calm Editorial Topbar */
@@ -332,26 +333,28 @@ button:disabled {
   color: var(--ink-soft);
 }
 
-/* Clean Segmented Switcher */
+/* Clean Segmented Switcher — Wraps cleanly on narrow screens */
 .segments {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 2px;
-  padding: 3px;
+  gap: 3px;
+  padding: 4px;
   border-radius: 10px;
   background: var(--surface-2);
   border: 1px solid var(--border);
+  max-width: 100%;
 }
 
 .segments button {
   border: 0;
   background: transparent;
   color: var(--muted);
-  padding: 7px 14px;
+  padding: 7px 12px;
   border-radius: 8px;
   font-size: 13.5px;
   font-weight: 600;
-  min-height: 36px;
+  min-height: 34px;
 }
 
 .segments button:hover {
@@ -512,6 +515,10 @@ footer {
 
   h2 {
     font-size: 21px;
+  }
+
+  .card {
+    padding: 18px 16px;
   }
 
   .app-nav {

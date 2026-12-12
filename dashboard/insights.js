@@ -253,7 +253,7 @@ function renderRunningInsights() {
       const hasVal = numeric(w.km) && w.km > 0;
       const h = hasVal ? Math.max(8, Math.round((w.km / maxKm) * 104)) : 4;
       return `<div class="wk-col">
-        <span class="wk-col-val">${numeric(w.km) ? num(w.km, 1) + " km" : "—"}</span>
+        <span class="wk-col-val">${numeric(w.km) ? num(w.km, 1) : "—"}</span>
         <div class="wk-col-slot">
           <div class="wk-col-bar ${w.is_current ? "is-current" : ""} ${!hasVal ? "is-zero" : ""}" style="height:${h}px"></div>
         </div>
@@ -264,13 +264,28 @@ function renderRunningInsights() {
     .join("");
 
   const recent = r.recent_runs || [];
-  $("running-recent-table").innerHTML = recent.length
-    ? `<table><thead><tr><th>Date</th><th>Run</th><th>Distance</th><th>Pace</th><th>Avg HR</th><th>Load</th><th>Aerobic</th></tr></thead><tbody>${recent
-        .map(
-          (a) =>
-            `<tr><td>${esc(dateLabel(a.date))}</td><td><a class="text-link" href="/activity?id=${encodeURIComponent(a.activity_id)}">${esc(a.name)}</a></td><td>${numeric(a.distance_km) ? num(a.distance_km, 2) + " km" : "—"}</td><td>${fmtPace(a.pace_s_per_km)}</td><td>${numeric(a.avg_hr) ? num(a.avg_hr) + " bpm" : "—"}</td><td>${numeric(a.training_load) ? num(a.training_load) : "—"}</td><td>${numeric(a.aerobic_effect) ? num(a.aerobic_effect, 1) : "—"}</td></tr>`,
-        )
-        .join("")}</tbody></table>`
+  $("running-recent-list").innerHTML = recent.length
+    ? recent
+        .map((a) => {
+          const metaParts = [
+            dateLabel(a.date),
+            `${num(a.duration_min, 0)} min`,
+            numeric(a.avg_hr) ? `${num(a.avg_hr)} bpm` : null,
+            numeric(a.training_load) ? `Load ${num(a.training_load)}` : null,
+            numeric(a.aerobic_effect) ? `Aerobic ${num(a.aerobic_effect, 1)}` : null,
+          ].filter(Boolean);
+          return `<div class="list-row">
+            <div class="list-row-main">
+              <a class="list-row-title" href="/activity?id=${encodeURIComponent(a.activity_id)}">${esc(a.name)}</a>
+              <span class="list-row-sub">${esc(metaParts.join(" · "))}</span>
+            </div>
+            <div class="list-row-right">
+              <span class="list-row-primary">${numeric(a.distance_km) ? num(a.distance_km, 2) + " km" : "—"}</span>
+              <span class="list-row-secondary">${fmtPace(a.pace_s_per_km)}</span>
+            </div>
+          </div>`;
+        })
+        .join("")
     : '<p class="empty">No runs recorded in this window.</p>';
 }
 
@@ -315,15 +330,25 @@ function renderWorkoutMix() {
     </div>`;
 
   const wmix = act.weekly_mix || [];
-  $("mix-weekly-table").innerHTML = `<table><thead><tr><th>Week of</th><th>Strength</th><th>Running</th><th>Run km</th><th>Other</th><th>Total load</th></tr></thead><tbody>${[
-    ...wmix,
-  ]
+  $("mix-weekly-list").innerHTML = [...wmix]
     .reverse()
-    .map(
-      (w) =>
-        `<tr><td>${esc(dateLabel(w.week_start))}</td><td>${w.strength}× (${num(w.strength_min)}m)</td><td>${w.running}× (${num(w.running_min)}m)</td><td>${w.running_km > 0 ? num(w.running_km, 1) + " km" : "—"}</td><td>${w.other || "—"}</td><td>${w.load > 0 ? num(w.load) : "—"}</td></tr>`,
-    )
-    .join("")}</tbody></table>`;
+    .map((w) => {
+      const parts = [];
+      if (w.strength) parts.push(`${w.strength}× Strength (${num(w.strength_min)}m)`);
+      if (w.running) parts.push(`${w.running}× Run (${num(w.running_min)}m)`);
+      if (w.other) parts.push(`${w.other}× Other`);
+      return `<div class="list-row">
+        <div class="list-row-main">
+          <span class="list-row-title">Week of ${esc(dateLabel(w.week_start))}</span>
+          <span class="list-row-sub">${esc(parts.length ? parts.join(" · ") : "No workouts recorded")}</span>
+        </div>
+        <div class="list-row-right">
+          <span class="list-row-primary">${w.running_km > 0 ? num(w.running_km, 1) + " km" : "0 km"}</span>
+          <span class="list-row-secondary">${w.load > 0 ? "Load " + num(w.load) : "No load"}</span>
+        </div>
+      </div>`;
+    })
+    .join("");
 }
 
 function renderFitnessAge() {

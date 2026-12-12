@@ -179,6 +179,76 @@
   margin-left: 3px;
 }
 
+/* Clean Responsive Lists (No Horizontal or Nested Vertical Scrolling) */
+.clean-list {
+  display: grid;
+  margin-top: 8px;
+}
+
+.list-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
+}
+
+.list-row:last-child {
+  border-bottom: 0;
+}
+
+.list-row-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.list-row-title {
+  font-size: 15px;
+  font-weight: 620;
+  color: var(--ink);
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+a.list-row-title:hover {
+  color: var(--cobalt);
+}
+
+.list-row-sub {
+  font-size: 13px;
+  color: var(--muted);
+  display: block;
+  margin-top: 2px;
+  line-height: 1.45;
+}
+
+.list-row-right {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.list-row-primary {
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  display: block;
+  white-space: nowrap;
+}
+
+.list-row-secondary {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  display: block;
+  margin-top: 2px;
+  white-space: nowrap;
+}
+
 .wk-bars {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
@@ -194,7 +264,7 @@
 }
 
 .wk-col-val {
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 680;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
@@ -877,7 +947,7 @@ details summary {
   }
 }
 
-@media (max-width: 680px) {
+@media (max-width: 720px) {
   .explorer-controls,
   .finding-row,
   .chip-grid {
@@ -890,20 +960,33 @@ details summary {
   }
 
   .rhythm-bars {
-    gap: 5px;
+    gap: 4px;
   }
 
   .rhythm-val {
-    font-size: 12px;
+    font-size: 11.5px;
   }
 
   .rhythm-day {
-    font-size: 12.5px;
+    font-size: 12px;
+  }
+
+  .rhythm-meta {
+    font-size: 11px;
   }
 
   .wk-bars {
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    row-gap: 16px;
+    gap: 8px;
+    row-gap: 18px;
+  }
+
+  .wk-col-val {
+    font-size: 12.5px;
+  }
+
+  .wk-col-lbl {
+    font-size: 12px;
   }
 
   .form-two {
