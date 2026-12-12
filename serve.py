@@ -16,6 +16,7 @@ import store
 import activity_detail
 import training
 import imported_plan
+import insights
 
 ROOT = Path(__file__).parent
 COOLDOWN = 30 * 60
@@ -24,13 +25,14 @@ sync_state = {"running": False, "last_attempt": 0.0, "error": None}
 STATIC_FILES = {
     "/": ("index.html", "text/html"),
     "/index.html": ("index.html", "text/html"),
+    "/insights": ("insights.html", "text/html"),
+    "/insights.js": ("insights.js", "text/javascript"),
+    "/insights.css": ("insights.css", "text/css"),
+    "/theme.css": ("theme.css", "text/css"),
     "/activity": ("activity.html", "text/html"),
     "/activities": ("activity.html", "text/html"),
     "/activity.js": ("activity.js", "text/javascript"),
     "/activity.css": ("activity.css", "text/css"),
-    "/training": ("training.html", "text/html"),
-    "/training.js": ("training.js", "text/javascript"),
-    "/training.css": ("training.css", "text/css"),
     "/watch.js": ("watch.js", "text/javascript"),
     "/watch.css": ("watch.css", "text/css"),
     "/pwa.js": ("pwa.js", "text/javascript"),
@@ -112,6 +114,12 @@ class Handler(BaseHTTPRequestHandler):
         if parsed.path == "/api/sync":
             self.send_json(sync_status())
             return
+        if parsed.path == "/training":
+            self.send_response(302)
+            self.send_header("Location", "/insights")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            return
         if parsed.path in STATIC_FILES:
             filename, content_type = STATIC_FILES[parsed.path]
             body = (ROOT / "dashboard" / filename).read_bytes()
@@ -128,19 +136,35 @@ class Handler(BaseHTTPRequestHandler):
             if parsed.path.startswith("/api/activity/"):
                 aid = parsed.path[len("/api/activity/") :]
                 result = activity_detail.get_detail(conn, aid)
+                if result:
+                    fb = conn.execute("SELECT rpe, soreness, notes, updated_at FROM session_feedback WHERE activity_id=?", (aid,)).fetchone()
+                    result["feedback"] = dict(fb) if fb else None
                 self.send_json(
                     result or {"ok": False, "error": "Activity not found"},
                     200 if result else 404,
                 )
             elif parsed.path == "/api/dashboard":
+                today_iso = date.today().isoformat()
                 ov = store.overview(conn)
-                ov["today"] = date.today().isoformat()
+                ov["today"] = today_iso
+                extras = insights.overview_extras(conn, today_iso)
                 self.send_json({
                     "ok": True, "overview": ov,
                     "days": [store.day_to_dict(r) for r in store.get_days(conn, 90)],
                     "activities": store.get_activities(conn, 100),
+                    "brief": extras["brief"],
+                    "baselines": extras["baselines"],
                     "sync": sync_status(), "hosting": "local",
                 })
+            elif parsed.path == "/api/insights":
+                try:
+                    period = int(qs.get("period", ["28"])[0])
+                    if period not in (7, 28, 90):
+                        raise ValueError()
+                except ValueError:
+                    self.send_json({"ok": False, "error": "Choose a 7, 28 or 90 day review window."}, 400)
+                    return
+                self.send_json(insights.dashboard(conn, date.today().isoformat(), period))
             elif parsed.path == "/api/training":
                 try:
                     period = int(qs.get("period", ["7"])[0])
@@ -173,8 +197,12 @@ class Handler(BaseHTTPRequestHandler):
                     n = min(1000, max(1, int(qs.get("limit", ["20"])[0])))
                 except ValueError:
                     n = 20
+                acts = store.get_activities(conn, n)
+                fb_map = {r["activity_id"]: dict(r) for r in conn.execute("SELECT activity_id, rpe, soreness, notes, updated_at FROM session_feedback")}
+                for a in acts:
+                    a["feedback"] = fb_map.get(a["activity_id"])
                 self.send_json(
-                    {"ok": True, "activities": store.get_activities(conn, n)}
+                    {"ok": True, "activities": acts}
                 )
             else:
                 self.send_json({"ok": False, "error": "Not found"}, 404)

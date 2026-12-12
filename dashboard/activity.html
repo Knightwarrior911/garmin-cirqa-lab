@@ -6,81 +6,113 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
-    <title>Activity · CIRQA</title>
-    <meta name="theme-color" content="#080a0d" />
+    <title>CIRQA · Activities</title>
+    <meta name="theme-color" content="#07090e" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="CIRQA" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <script src="/pwa.js" defer></script>
+    <link rel="stylesheet" href="/theme.css" />
     <link rel="stylesheet" href="/activity.css" />
+    <script src="/pwa.js" defer></script>
     <script src="/activity.js" defer></script>
   </head>
   <body>
-    <main>
-      <header>
-        <a class="brand" href="/">CIRQA<span>YOUR GARMIN DISPLAY</span></a
-        ><a href="/training" class="header-link">Your plan →</a>
+    <main class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="/">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 3a9 9 0 1 0 9 9M12 7v5l3.5 2M19 3v4h4" />
+            </svg>
+          </span>
+          <span class="brand-text">
+            CIRQA<span>GARMIN BIOMETRIC DISPLAY</span>
+          </span>
+        </a>
+        <nav class="app-nav" aria-label="Main navigation">
+          <a href="/">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M12 3a9 9 0 1 0 9 9 9 9 0 0 0-9-9Zm0 4v5l3 2"
+              />
+            </svg>
+            Overview
+          </a>
+          <a href="/insights">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 17l5-5 4 3 7-9m-4 0h4v4M3 21h18" />
+            </svg>
+            Insights
+          </a>
+          <a href="/activities" aria-current="page">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M5 4h14v16H5zM8 9h8M8 13h8M8 17h5" />
+            </svg>
+            Activities
+          </a>
+        </nav>
+        <div class="header-actions">
+          <a href="/insights" class="btn btn-ghost">Review trends →</a>
+        </div>
       </header>
-      <nav class="app-nav" aria-label="Main navigation">
-        <a href="/"
-          ><svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="m3 11 9-8 9 8M5 10v11h5v-7h4v7h5V10" /></svg
-          >Watch</a
-        ><a href="/training"
-          ><svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="m5 17 4-6 4 2 3-6M3 17h3m8-10h3v3M11 4h2" /></svg
-          >Train</a
-        ><a href="/activities" aria-current="page"
-          ><svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M5 4h14v17H5zM8 8h8M8 12h8M8 16h5" /></svg
-          >History</a
-        >
-      </nav>
+
       <section class="heading">
         <div>
-          <p class="eyebrow" id="kind">Activity history</p>
+          <p class="eyebrow" id="kind">ACTIVITY HISTORY</p>
           <h1 id="title">Your activities</h1>
           <p class="note" id="date">
-            Native Garmin recordings and saved history.
+            Native Garmin recordings, heart-rate zones, streams and session
+            reflections.
           </p>
         </div>
         <a
           id="garmin"
-          class="button"
+          class="btn"
           target="_blank"
           rel="noopener noreferrer"
           hidden
           >Open in Garmin Connect ↗</a
         >
       </section>
+
       <div class="browser">
-        <label
-          >Open activity<select id="browse">
+        <label>
+          Jump to activity
+          <select id="browse">
             <option>Loading history…</option>
-          </select></label
-        ><a href="/activities">All activities</a>
+          </select>
+        </label>
+        <a href="/activities" class="btn btn-ghost">← All activities</a>
       </div>
+
       <p id="status" role="status" aria-live="polite">Loading…</p>
+
       <section id="history" hidden>
-        <div class="sport-filters" aria-label="Activity type">
-          <button type="button" data-sport="all" aria-pressed="true">
-            All sessions</button
-          ><button type="button" data-sport="running" aria-pressed="false">
-            Running</button
-          ><button type="button" data-sport="strength" aria-pressed="false">
-            Strength
-          </button>
+        <div
+          id="history-summary"
+          class="summary-strip"
+          aria-label="Last 30 days activity summary"
+        ></div>
+        <div class="history-toolbar">
+          <div
+            id="sport-filters"
+            class="segments sport-filters"
+            aria-label="Activity type"
+          ></div>
+          <label class="search-wrap">
+            <span class="sr-only">Filter history</span>
+            <input
+              id="search"
+              type="search"
+              placeholder="Search name, activity type or date…"
+            />
+          </label>
         </div>
-        <label
-          >Filter history<input
-            id="search"
-            type="search"
-            placeholder="Name, activity type or date"
-        /></label>
         <p class="note" id="history-count"></p>
         <div id="history-list"></div>
       </section>
+
       <div id="detail" hidden>
         <section
           id="stats"
@@ -96,18 +128,69 @@
           <div id="stats-more" class="stats"></div>
         </details>
         <div id="notices" class="note"></div>
+
+        <!-- Inline Session Reflection -->
+        <section class="section card reflection-card" aria-labelledby="reflect-h">
+          <div class="sectionhead" style="margin: 0 0 12px">
+            <div>
+              <p class="eyebrow" style="margin-bottom: 4px">
+                ACTIONABLE REFLECTION
+              </p>
+              <h2 id="reflect-h">Effort, soreness &amp; notes</h2>
+            </div>
+            <span id="reflection-saved" class="pill pill-neutral"
+              >Not rated yet</span
+            >
+          </div>
+          <form id="reflection-form" class="reflection-grid">
+            <label>
+              Perceived effort (0–10)
+              <input
+                name="rpe"
+                type="number"
+                min="0"
+                max="10"
+                step="0.5"
+                placeholder="e.g. 6"
+              />
+            </label>
+            <label>
+              Post-session soreness (0–10)
+              <input
+                name="soreness"
+                type="number"
+                min="0"
+                max="10"
+                step="1"
+                placeholder="e.g. 3"
+              />
+            </label>
+            <label class="reflection-notes">
+              Notes
+              <input
+                name="notes"
+                type="text"
+                maxlength="500"
+                placeholder="How legs felt, sleep context, pacing notes…"
+              />
+            </label>
+            <button type="submit" class="primary">Save</button>
+          </form>
+          <p id="reflection-msg" class="note" role="status"></p>
+        </section>
+
         <section class="section card" id="chart-section">
           <div class="sectionhead">
             <div>
-              <h2>Recording</h2>
+              <h2>Recording streams</h2>
               <p class="note">
                 Aligned streams. Hover or tap to inspect; use the sliders to
-                select a section.
+                zoom into any section.
               </p>
             </div>
             <div class="segments">
-              <button id="time-axis" aria-pressed="true">Time</button
-              ><button id="distance-axis" aria-pressed="false">Distance</button>
+              <button id="time-axis" aria-pressed="true">Time</button>
+              <button id="distance-axis" aria-pressed="false">Distance</button>
             </div>
           </div>
           <div id="metric-toggles" class="toggles"></div>
@@ -116,25 +199,32 @@
             Move over a chart to inspect one sample.
           </div>
           <div class="selection">
-            <label
-              >Section start<input
+            <label>
+              Section start
+              <input
                 id="section-start"
                 type="range"
                 min="0"
                 max="1000"
-                value="0" /></label
-            ><label
-              >Section end<input
+                value="0"
+              />
+            </label>
+            <label>
+              Section end
+              <input
                 id="section-end"
                 type="range"
                 min="0"
                 max="1000"
-                value="1000" /></label
-            ><button id="reset">Full activity</button>
+                value="1000"
+              />
+            </label>
+            <button id="reset">Full activity</button>
           </div>
           <p id="segment-summary" class="note"></p>
           <p id="sampling" class="note"></p>
         </section>
+
         <div class="columns section">
           <section class="card">
             <h2>Heart-rate zones</h2>
@@ -151,8 +241,9 @@
             <div id="route"></div>
           </section>
         </div>
+
         <section class="section card">
-          <h2>Laps & splits</h2>
+          <h2>Laps &amp; splits</h2>
           <p class="note">
             Recorded laps only. A single lap is not treated as an interval
             workout.
@@ -160,10 +251,12 @@
           <div id="laps" class="table-wrap"></div>
           <div id="intervals"></div>
         </section>
+
         <section id="sets-section" class="section card" hidden>
           <h2>Strength sets</h2>
           <div id="sets" class="table-wrap"></div>
         </section>
+
         <section class="section card">
           <div class="sectionhead">
             <div>
@@ -174,18 +267,20 @@
               </p>
             </div>
           </div>
-          <label
-            >Comparison activity<select id="compare">
+          <label>
+            Comparison activity
+            <select id="compare">
               <option value="">Choose another session</option>
-            </select></label
-          >
+            </select>
+          </label>
           <p id="compare-status" role="status"></p>
           <div id="comparison" class="table-wrap"></div>
         </section>
       </div>
+
       <footer>
-        Private history · Missing readings stay missing · No invented readiness,
-        recovery or performance scores
+        Private activity history · Missing readings stay missing · Session
+        reflections survive Garmin syncs.
       </footer>
     </main>
   </body>

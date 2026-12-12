@@ -81,11 +81,15 @@ const recordedPace = (a) =>
     ? (a.duration_s * 1000) / a.distance_m
     : null;
 const aid = new URLSearchParams(location.search).get("id");
-async function request(url, post = false) {
-  const r = await fetch(url, {
-    method: post ? "POST" : "GET",
-    headers: post ? { "X-CIRQA-Request": "1" } : {},
-  });
+async function request(url, optionsOrPost = false) {
+  const opts =
+    typeof optionsOrPost === "boolean"
+      ? {
+          method: optionsOrPost ? "POST" : "GET",
+          headers: optionsOrPost ? { "X-CIRQA-Request": "1" } : {},
+        }
+      : optionsOrPost;
+  const r = await fetch(url, opts);
   if (r.status === 401) {
     location.replace("/login");
     throw new Error("Sign in to continue");
@@ -130,13 +134,63 @@ async function loadDetail(
 function activityOption(a) {
   return `<option value="${esc(a.activity_id)}">${esc(dateLabel(a.start_local || a.start_iso))} · ${esc(a.name || words(a.type) || "Activity")}</option>`;
 }
+function sportBucket(a) {
+  const t = String(a?.type || "").toLowerCase();
+  if (isRun(a)) return "running";
+  if (strengthTypes.has(t)) return "strength";
+  if (t.includes("walk") || t.includes("hik")) return "walking";
+  if (t.includes("cycl") || t.includes("bik")) return "cycling";
+  return "other";
+}
+function renderHistorySummary() {
+  const cutoff = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+  const recent = activities.filter(
+    (a) => String(a.start_local || a.start_iso || "").slice(0, 10) >= cutoff,
+  );
+  const mins = Math.round(
+    recent.reduce((s, a) => s + (valid(a.duration_s) ? a.duration_s : 0), 0) /
+      60,
+  );
+  const loads = recent.map((a) => a.training_load).filter(valid);
+  const hrs = recent.map((a) => a.avg_hr).filter(valid);
+  const avgHr = hrs.length
+    ? Math.round(hrs.reduce((a, b) => a + b, 0) / hrs.length)
+    : null;
+  $("history-summary").innerHTML = `
+    <div class="summary-tile"><span>Last 30 days</span><strong>${recent.length}<small>sessions</small></strong></div>
+    <div class="summary-tile"><span>Active time</span><strong>${num(mins)}<small>min</small></strong></div>
+    <div class="summary-tile"><span>Total Garmin load</span><strong>${loads.length ? num(loads.reduce((a, b) => a + b, 0)) : "—"}<small>${loads.length ? "load" : ""}</small></strong></div>
+    <div class="summary-tile"><span>Mean session HR</span><strong>${avgHr !== null ? num(avgHr) : "—"}<small>${avgHr !== null ? "bpm" : ""}</small></strong></div>
+  `;
+}
+function renderSportFilters() {
+  const counts = { all: activities.length };
+  activities.forEach((a) => {
+    const b = sportBucket(a);
+    counts[b] = (counts[b] || 0) + 1;
+  });
+  const order = [
+    ["all", "All"],
+    ["running", "Running"],
+    ["strength", "Strength"],
+    ["walking", "Walking"],
+    ["cycling", "Cycling"],
+    ["other", "Other"],
+  ].filter(([k]) => k === "all" || counts[k] > 0);
+  $("sport-filters").innerHTML = order
+    .map(
+      ([k, label]) =>
+        `<button type="button" data-sport="${k}" aria-pressed="${sportFilter === k}">${label} (${counts[k]})</button>`,
+    )
+    .join("");
+}
 function history() {
+  renderSportFilters();
   const query = $("search").value.trim().toLowerCase();
   const rows = activities.filter(
     (a) =>
-      (sportFilter === "all" ||
-        (sportFilter === "running" ? isRun(a) : strengthTypes.has(a.type))) &&
-      [a.name, a.type, a.start_local, a.start_iso]
+      (sportFilter === "all" || sportBucket(a) === sportFilter) &&
+      [a.name, a.type, a.start_local, a.start_iso, a.feedback?.notes]
         .join(" ")
         .replaceAll("_", " ")
         .toLowerCase()
@@ -146,10 +200,36 @@ function history() {
     `${rows.length} of ${activities.length} stored activities`;
   $("history-list").innerHTML =
     rows
-      .map(
-        (a) =>
-          `<a class="history-row" href="/activity?id=${encodeURIComponent(a.activity_id)}"><div class="when"><small>${esc(dateLabel(a.start_local || a.start_iso))}</small></div><div class="session-name"><span class="sport-mark ${isRun(a) ? "running" : strengthTypes.has(a.type) ? "strength" : ""}" aria-hidden="true">${isRun(a) ? "↗" : strengthTypes.has(a.type) ? "+" : "•"}</span><span>${esc(a.name || words(a.type))}<small>${esc(words(a.type))} · ${duration(a.duration_s)}${valid(a.distance_m) ? " · " + num(a.distance_m / 1000, 2) + " km" : ""}</small></span></div><div class="right">${isRun(a) ? duration(recordedPace(a)) : duration(a.duration_s)}<small>${isRun(a) ? "/km · avg" : "duration"}</small></div><div class="right hr">${num(a.avg_hr)} <small>bpm</small></div></a>`,
-      )
+      .map((a) => {
+        const b = sportBucket(a);
+        const glyph =
+          b === "running"
+            ? "↗"
+            : b === "strength"
+              ? "+"
+              : b === "walking"
+                ? "≈"
+                : "•";
+        const rpePill = valid(a.feedback?.rpe)
+          ? `<span class="pill pill-cyan">RPE ${num(a.feedback.rpe, 1)}</span>`
+          : "";
+        const loadPill = valid(a.training_load)
+          ? `<span class="pill pill-neutral">Load ${num(a.training_load)}</span>`
+          : "";
+        return `<a class="history-row" href="/activity?id=${encodeURIComponent(a.activity_id)}">
+          <div class="when"><small>${esc(dateLabel(a.start_local || a.start_iso))}</small></div>
+          <div class="session-name">
+            <span class="sport-mark ${b}" aria-hidden="true">${glyph}</span>
+            <span>
+              ${esc(a.name || words(a.type))}
+              <span class="session-badges">${loadPill}${rpePill}</span>
+              <small>${esc(words(a.type))} · ${duration(a.duration_s)}${valid(a.distance_m) && a.distance_m > 0 ? " · " + num(a.distance_m / 1000, 2) + " km" : ""}</small>
+            </span>
+          </div>
+          <div class="right">${isRun(a) && recordedPace(a) ? duration(recordedPace(a)) : duration(a.duration_s)}<small>${isRun(a) && recordedPace(a) ? "/km · avg" : "duration"}</small></div>
+          <div class="right hr">${num(a.avg_hr)} <small>bpm</small></div>
+        </a>`;
+      })
       .join("") || '<p class="empty">No matching activities.</p>';
 }
 function localSummary(a) {
@@ -306,6 +386,7 @@ function render(result) {
   laps();
   route();
   sets();
+  renderReflection(result.feedback);
   $("compare").innerHTML =
     '<option value="">Choose another session</option>' +
     activities
@@ -522,22 +603,60 @@ function sets() {
     ? `<table><thead><tr><th>Set</th><th>Exercise</th><th>Reps</th><th>Weight</th><th>Time</th></tr></thead><tbody>${current.sets.map((s, i) => `<tr><td>${i + 1} · ${esc(words(s.type))}</td><td>${esc(s.exercises.map((x) => words(x.name || x.category)).join(", ") || "Not supplied")}</td><td>${num(s.reps)}</td><td>${valid(s.weight_kg) ? num(s.weight_kg, 2) + " kg" : "—"}</td><td>${duration(s.duration_s)}</td></tr>`).join("")}</tbody></table>`
     : '<p class="empty">Garmin supplied no exercise sets or repetitions for this recording. Heart rate and duration remain available above.</p>';
 }
+function renderReflection(fb) {
+  const form = $("reflection-form");
+  if (!form) return;
+  form.rpe.value = valid(fb?.rpe) ? fb.rpe : "";
+  form.soreness.value = valid(fb?.soreness) ? fb.soreness : "";
+  form.notes.value = fb?.notes || "";
+  const badge = $("reflection-saved");
+  if (valid(fb?.rpe) || valid(fb?.soreness) || fb?.notes) {
+    badge.className = "pill pill-positive";
+    badge.textContent = valid(fb?.rpe) ? `RPE ${num(fb.rpe, 1)} saved` : "Reflection saved";
+  } else {
+    badge.className = "pill pill-neutral";
+    badge.textContent = "Not rated yet";
+  }
+  $("reflection-msg").textContent = "";
+}
+$("reflection-form").onsubmit = async (e) => {
+  e.preventDefault();
+  if (!current) return;
+  const form = e.target;
+  const rpe = form.rpe.value === "" ? null : Number(form.rpe.value);
+  const soreness = form.soreness.value === "" ? null : Number(form.soreness.value);
+  $("reflection-msg").textContent = "Saving reflection…";
+  try {
+    await request("/api/training/feedback", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-CIRQA-Request": "1",
+      },
+      body: JSON.stringify({
+        activity_id: String(current.id),
+        rpe,
+        soreness,
+        notes: form.notes.value.trim(),
+      }),
+    });
+    renderReflection({ rpe, soreness, notes: form.notes.value.trim() });
+    $("reflection-msg").textContent = "Saved. Reflections persist across Garmin syncs.";
+  } catch (err) {
+    $("reflection-msg").textContent = err.message;
+  }
+};
 $("browse").onchange = () => {
   if ($("browse").value)
     location.href = "/activity?id=" + encodeURIComponent($("browse").value);
 };
 $("search").oninput = history;
-document.querySelectorAll("[data-sport]").forEach((button) =>
-  button.addEventListener("click", () => {
-    sportFilter = button.dataset.sport;
-    document
-      .querySelectorAll("[data-sport]")
-      .forEach((item) =>
-        item.setAttribute("aria-pressed", String(item === button)),
-      );
-    history();
-  }),
-);
+$("sport-filters").addEventListener("click", (e) => {
+  const button = e.target.closest("[data-sport]");
+  if (!button) return;
+  sportFilter = button.dataset.sport;
+  history();
+});
 $("time-axis").onclick = () => {
   axis = "time_s";
   charts();
@@ -622,6 +741,7 @@ $("compare").onchange = async () => {
       $("history").hidden = false;
       document.querySelector(".browser").hidden = true;
       $("status").textContent = "";
+      renderHistorySummary();
       history();
       return;
     }

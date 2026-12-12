@@ -9,7 +9,7 @@ import json
 import math
 import os
 from statistics import median
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 POLICY = "3"
 RUN_TYPES = frozenset(("running", "treadmill_running", "trail_running", "indoor_running", "track_running", "virtual_run", "ultra_run"))
@@ -452,7 +452,10 @@ def recommendation(profile, checkin, today, days, activities, native, now_local,
 def dashboard(conn, today_iso, period=7, now_local=None):
     today = date.fromisoformat(today_iso)
     if now_local is None:
-        now_local = datetime.now(ZoneInfo(os.environ.get("CIRQA_TIMEZONE", "Asia/Kolkata")))
+        try:
+            now_local = datetime.now(ZoneInfo(os.environ.get("CIRQA_TIMEZONE", "Asia/Kolkata")))
+        except (ZoneInfoNotFoundError, ValueError):
+            now_local = datetime.now().astimezone()
     if period not in (7, 28):
         raise ValueError("Choose a 7 or 28 day comparison.")
     profile = document(conn, "profile")

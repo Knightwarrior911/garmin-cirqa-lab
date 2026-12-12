@@ -38,7 +38,7 @@ document.head.append(safeArea);
         button.textContent = "Retry sign out";
       }
     };
-    document.querySelector("header")?.append(button);
+    (document.querySelector(".header-actions") || document.querySelector("header"))?.append(button);
   } catch {
     // Existing data-fetch UI reports connectivity failures; no private cache fallback.
   }

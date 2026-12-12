@@ -6,12 +6,13 @@ import hmac
 import os
 from pathlib import Path
 from urllib.parse import urlparse
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from flask import Flask, jsonify, redirect, render_template_string, request, send_from_directory, session
 from werkzeug.exceptions import HTTPException
 
 import cloud_state
+import insights
 import store
 import training
 
@@ -36,10 +37,11 @@ PUBLIC_FILES = {
     "icon-512.png": "image/png",
     "apple-touch-icon.png": "image/png",
     "pwa.js": "text/javascript",
+    "theme.css": "text/css",
     "activity.js": "text/javascript",
     "activity.css": "text/css",
-    "training.js": "text/javascript",
-    "training.css": "text/css",
+    "insights.js": "text/javascript",
+    "insights.css": "text/css",
     "watch.js": "text/javascript",
     "watch.css": "text/css",
 }
@@ -156,9 +158,14 @@ def homepage():
     return send_from_directory(DASHBOARD, "index.html")
 
 
+@app.get("/insights")
+def insights_page():
+    return send_from_directory(DASHBOARD, "insights.html")
+
+
 @app.get("/training")
 def training_page():
-    return send_from_directory(DASHBOARD, "training.html")
+    return redirect("/insights", code=302)
 
 
 @app.get("/activity")
@@ -181,9 +188,16 @@ def health():
     return jsonify(ok=True, app="cirqa-dashboard", hosting="cloud")
 
 
+def local_today():
+    try:
+        return datetime.now(ZoneInfo(os.environ.get("CIRQA_TIMEZONE", "Asia/Kolkata"))).date().isoformat()
+    except (ZoneInfoNotFoundError, ValueError):
+        return datetime.now().date().isoformat()
+
+
 def overview(conn):
     result = store.overview(conn)
-    result["today"] = datetime.now(ZoneInfo(os.environ.get("CIRQA_TIMEZONE", "Asia/Kolkata"))).date().isoformat()
+    result["today"] = local_today()
     return result
 
 
@@ -198,7 +212,22 @@ def count_arg(name, default, maximum):
 def dashboard_data():
     state, _ = cloud_state.load_state()
     with cloud_state.open_snapshot(state) as (conn, _):
-        return jsonify(ok=True, overview=overview(conn), days=[store.day_to_dict(r) for r in store.get_days(conn, 90)], activities=store.get_activities(conn, 100), sync=cloud_state.sync_status(state), hosting="cloud")
+        ov = overview(conn)
+        extras = insights.overview_extras(conn, ov["today"])
+        return jsonify(ok=True, overview=ov, days=[store.day_to_dict(r) for r in store.get_days(conn, 90)], activities=store.get_activities(conn, 100), brief=extras["brief"], baselines=extras["baselines"], sync=cloud_state.sync_status(state), hosting="cloud")
+
+
+@app.get("/api/insights")
+def insights_data():
+    try:
+        period = int(request.args.get("period", "28"))
+        if period not in (7, 28, 90):
+            raise ValueError()
+    except ValueError:
+        return jsonify(ok=False, error="Choose a 7, 28 or 90 day review window."), 400
+    state, _ = cloud_state.load_state()
+    with cloud_state.open_snapshot(state) as (conn, _):
+        return jsonify(insights.dashboard(conn, local_today(), period))
 
 
 @app.get("/api/overview")
@@ -227,7 +256,11 @@ def daily_detail_data():
 def activity_data():
     state, _ = cloud_state.load_state()
     with cloud_state.open_snapshot(state) as (conn, _):
-        return jsonify(ok=True, activities=store.get_activities(conn, count_arg("limit", 20, 1000)))
+        acts = store.get_activities(conn, count_arg("limit", 20, 1000))
+        fb_map = {r["activity_id"]: dict(r) for r in conn.execute("SELECT activity_id, rpe, soreness, notes, updated_at FROM session_feedback")}
+        for a in acts:
+            a["feedback"] = fb_map.get(a["activity_id"])
+        return jsonify(ok=True, activities=acts)
 
 
 @app.route("/api/sync", methods=["GET", "POST"])
@@ -241,6 +274,9 @@ def activity_detail_data(aid):
     state, _ = cloud_state.load_state()
     with cloud_state.open_snapshot(state) as (conn, _):
         result = cloud_state.detail_response(conn, state, aid)
+        if result:
+            fb = conn.execute("SELECT rpe, soreness, notes, updated_at FROM session_feedback WHERE activity_id=?", (aid,)).fetchone()
+            result["feedback"] = dict(fb) if fb else None
         return jsonify(result or {"ok": False, "error": "Activity not found"}), 200 if result else 404
 
 
@@ -260,7 +296,7 @@ def scheduled_sync():
 
 
 def training_today():
-    return datetime.now(ZoneInfo(os.environ.get("CIRQA_TIMEZONE", "Asia/Kolkata"))).date().isoformat()
+    return local_today()
 
 
 @app.get("/api/training")
