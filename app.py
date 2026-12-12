@@ -214,7 +214,7 @@ def dashboard_data():
     with cloud_state.open_snapshot(state) as (conn, _):
         ov = overview(conn)
         extras = insights.overview_extras(conn, ov["today"])
-        return jsonify(ok=True, overview=ov, days=[store.day_to_dict(r) for r in store.get_days(conn, 90)], activities=store.get_activities(conn, 100), brief=extras["brief"], baselines=extras["baselines"], sync=cloud_state.sync_status(state), hosting="cloud")
+        return jsonify(ok=True, overview=ov, days=[store.day_to_dict(r) for r in store.get_days(conn, 90)], activities=store.get_activities(conn, 200), brief=extras["brief"], baselines=extras["baselines"], running_week=extras["running_week"], running_weeks=extras["running_weeks"], fitness_age=extras["fitness_age"], sync=cloud_state.sync_status(state), hosting="cloud")
 
 
 @app.get("/api/insights")

@@ -40,10 +40,21 @@
   margin: 0;
 }
 
+.text-link {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--cobalt);
+}
+
+.text-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
 /* 1. Weekly Rhythm (Hero Visual Chart) */
 .rhythm-takeaway {
   font-family: var(--font-serif);
-  font-size: 19px;
+  font-size: 18.5px;
   line-height: 1.45;
   color: var(--ink);
   margin: 0 0 22px;
@@ -56,29 +67,31 @@
 .rhythm-bars {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 14px;
+  gap: 12px;
   align-items: end;
-  padding-top: 8px;
+  padding-top: 4px;
 }
 
 .rhythm-col {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  min-width: 0;
 }
 
 .rhythm-val {
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
   white-space: nowrap;
+  margin-bottom: 6px;
+  min-height: 22px;
 }
 
 .rhythm-bar-slot {
   width: 100%;
-  height: 132px;
+  height: 124px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -88,10 +101,10 @@
 
 .rhythm-bar-fill {
   width: 100%;
-  max-width: 48px;
-  border-radius: 8px 8px 2px 2px;
+  max-width: 46px;
+  border-radius: 7px 7px 2px 2px;
   background: #cbd5e1;
-  min-height: 6px;
+  min-height: 5px;
   transition: height 0.2s ease;
 }
 
@@ -113,21 +126,244 @@
 
 .rhythm-col.is-mid .rhythm-bar-fill {
   background: var(--cobalt);
-  opacity: 0.72;
+  opacity: 0.78;
 }
 
 .rhythm-day {
+  margin-top: 8px;
   font-size: 14px;
   font-weight: 650;
   color: var(--ink);
 }
 
 .rhythm-meta {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-top: 1px;
+}
+
+/* 2. Running Insights & Weekly Kilometres */
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.kpi-box {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.kpi-box span {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+.kpi-box strong {
+  font-size: 24px;
+  font-weight: 720;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  letter-spacing: -0.02em;
+}
+
+.kpi-box small {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 500;
+  margin-left: 3px;
+}
+
+.wk-bars {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.wk-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.wk-col-val {
+  font-size: 13.5px;
+  font-weight: 680;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  margin-bottom: 6px;
+  min-height: 20px;
+  white-space: nowrap;
+}
+
+.wk-col-slot {
+  width: 100%;
+  height: 112px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 1px;
+}
+
+.wk-col-bar {
+  width: 100%;
+  max-width: 42px;
+  border-radius: 6px 6px 2px 2px;
+  background: var(--cobalt);
+  min-height: 4px;
+}
+
+.wk-col-bar.is-current {
+  background: var(--ink);
+}
+
+.wk-col-bar.is-zero {
+  height: 4px !important;
+  background: var(--border);
+}
+
+.wk-col-lbl {
+  margin-top: 7px;
+  font-size: 12.5px;
+  color: var(--muted);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.wk-col-runs {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* 3. Strength vs Running Mix */
+.mix-split-bar {
+  margin-bottom: 18px;
+}
+
+.mix-track {
+  display: flex;
+  height: 14px;
+  border-radius: 99px;
+  overflow: hidden;
+  background: var(--surface-2);
+  gap: 2px;
+}
+
+.mix-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  margin-top: 10px;
+  font-size: 14px;
+  color: var(--ink-soft);
+}
+
+.mix-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 550;
+}
+
+.mix-legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+.mix-pillars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+.mix-tile {
+  padding: 18px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.mix-tile-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 10px;
+}
+
+.mix-tile-head strong {
+  font-size: 16px;
+}
+
+.mix-tile-head span {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--muted);
+}
+
+.mix-stat-line {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.mix-stat-line span {
+  color: var(--muted);
+}
+
+.mix-stat-line strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.mix-recovery {
+  padding: 16px 18px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+.mix-recovery h3 {
+  margin: 0 0 8px;
+}
+
+.mix-rec-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.mix-rec-item span {
+  display: block;
   font-size: 13px;
   color: var(--muted);
 }
 
-/* 2. Editorial Findings List */
+.mix-rec-item strong {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 4. Two-col Findings + Body Age */
+.two-col-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr);
+  gap: 20px;
+  align-items: start;
+}
+
 .findings-list {
   display: grid;
 }
@@ -135,16 +371,16 @@
 .finding-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 18px;
+  gap: 16px;
   align-items: start;
-  padding: 18px 0 18px 18px;
+  padding: 16px 0 16px 16px;
   border-left: 3px solid var(--border-strong);
   border-bottom: 1px solid var(--border);
 }
 
 .finding-row:last-child {
   border-bottom: 0;
-  padding-bottom: 6px;
+  padding-bottom: 4px;
 }
 
 .finding-row.priority-action {
@@ -180,7 +416,7 @@
 
 .finding-row h3 {
   font-family: var(--font-serif);
-  font-size: 19px;
+  font-size: 18.5px;
   font-weight: 600;
   margin: 0 0 6px;
 }
@@ -188,8 +424,8 @@
 .finding-detail {
   font-size: 14.5px;
   color: var(--ink-soft);
-  margin: 0 0 8px;
-  line-height: 1.55;
+  margin: 0 0 6px;
+  line-height: 1.5;
 }
 
 .finding-action {
@@ -215,12 +451,49 @@
   white-space: nowrap;
 }
 
-.finding-link:hover {
-  text-decoration: underline;
-  text-underline-offset: 4px;
+/* Body Age / Fitness Age Panel */
+.bodyage-hero {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 8px;
 }
 
-/* 3. Clean Period Comparison Table */
+.bodyage-num {
+  font-size: 46px;
+  font-weight: 740;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.bodyage-num small {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--muted);
+  margin-left: 3px;
+}
+
+.bodyage-comp {
+  padding: 11px 0;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.bodyage-comp-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bodyage-comp small {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+
+/* 5. Clean Period Comparison Table */
 .comparison-list {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -232,7 +505,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  padding: 15px 0;
+  padding: 14px 0;
   border-bottom: 1px solid var(--border);
 }
 
@@ -284,7 +557,7 @@
   color: var(--amber);
 }
 
-/* 4. Dual-Metric Explorer */
+/* 6. Dual-Metric Explorer */
 .preset-bar {
   display: flex;
   flex-wrap: wrap;
@@ -374,7 +647,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 5. Load & Activity Mix */
+/* 7. Load & Sport Mix */
 .load-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.9fr);
@@ -510,7 +783,44 @@
   margin-top: 2px;
 }
 
-/* Dialog form */
+/* Dialogs & Customize Checkboxes */
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 18px 0;
+}
+
+legend {
+  font-size: 15px;
+  font-weight: 680;
+  margin-bottom: 10px;
+}
+
+.chip-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.chip-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  font-size: 14px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.chip-check input {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--ink);
+  flex: none;
+}
+
 .form-stack {
   display: grid;
   gap: 14px;
@@ -540,19 +850,37 @@
   display: flex;
   justify-content: flex-end;
   gap: 10px;
-  margin-top: 6px;
+  margin-top: 8px;
 }
 
-@media (max-width: 900px) {
+details summary {
+  cursor: pointer;
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+@media (max-width: 920px) {
+  .two-col-cards,
   .load-layout,
-  .comparison-list {
+  .comparison-list,
+  .mix-pillars {
     grid-template-columns: 1fr;
+  }
+
+  .kpi-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mix-rec-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 680px) {
   .explorer-controls,
-  .finding-row {
+  .finding-row,
+  .chip-grid {
     grid-template-columns: 1fr;
   }
 
@@ -562,19 +890,20 @@
   }
 
   .rhythm-bars {
-    gap: 6px;
+    gap: 5px;
   }
 
   .rhythm-val {
-    font-size: 12.5px;
+    font-size: 12px;
   }
 
   .rhythm-day {
-    font-size: 13px;
+    font-size: 12.5px;
   }
 
-  .rhythm-meta {
-    font-size: 11.5px;
+  .wk-bars {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    row-gap: 16px;
   }
 
   .form-two {

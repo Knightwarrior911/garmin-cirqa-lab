@@ -144,6 +144,9 @@ EXTRA_DAY_COLUMNS = {
     "total_calories": "REAL",
     "readiness_updated_at": "TEXT",
     "body_battery_updated_at": "TEXT",
+    "fitness_age": "REAL",
+    "chronological_age": "REAL",
+    "achievable_fitness_age": "REAL",
     "watch_json": "TEXT",
 }
 DAY_COLUMNS.extend(EXTRA_DAY_COLUMNS)

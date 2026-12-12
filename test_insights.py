@@ -152,6 +152,68 @@ class InsightsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             insights.dashboard(self.conn, self.today, period=14, now_dt=self.now)
 
+    def test_running_km_strength_mix_and_fitness_age(self):
+        self.seed_days(
+            30,
+            **{
+                self.today: {
+                    "fitness_age": 26.5,
+                    "chronological_age": 31,
+                    "achievable_fitness_age": 24.5,
+                    "watch": {
+                        "fitness_age": {
+                            "fitness_age": 26.5,
+                            "chronological_age": 31,
+                            "achievable_fitness_age": 24.5,
+                            "components": [
+                                {"key": "vigorousDaysAvg", "label": "Vigorous days / week", "value": 2.0, "target": 3.0, "unit": "days/wk", "potential_reduction": 1.2}
+                            ],
+                        }
+                    },
+                }
+            },
+        )
+        # Current week Monday for 2026-10-15 (Thu) is 2026-10-12
+        store.upsert_activity(
+            self.conn,
+            {
+                "activity_id": "r1",
+                "name": "Morning Run",
+                "type": "running",
+                "start_local": "2026-10-13 07:00:00",
+                "duration_s": 1800,
+                "distance_m": 5200,
+                "training_load": 95,
+                "avg_hr": 152,
+                "aerobic_effect": 3.4,
+            },
+        )
+        store.upsert_activity(
+            self.conn,
+            {
+                "activity_id": "s1",
+                "name": "Strength",
+                "type": "strength_training",
+                "start_local": "2026-10-14 07:30:00",
+                "duration_s": 2700,
+                "training_load": 70,
+                "avg_hr": 124,
+            },
+        )
+        result = insights.dashboard(self.conn, self.today, period=28, now_dt=self.now)
+        self.assertEqual(result["running_insights"]["current_week"]["km"], 5.2)
+        self.assertEqual(len(result["running_insights"]["weekly_km"]), 8)
+        mix = {p["label"]: p for p in result["activity_summary"]["pillars_mix"]}
+        self.assertEqual(mix["Strength"]["sessions"], 1)
+        self.assertEqual(mix["Running"]["sessions"], 1)
+        self.assertEqual(result["fitness_age"]["fitness_age"], 26.5)
+        self.assertEqual(result["fitness_age"]["diff_from_chronological"], -4.5)
+        self.assertTrue(any(c["category"] == "Fitness age" for c in result["cards"]))
+        # Verify expanded weekday rhythm keys are present
+        wd0 = result["weekday_patterns"]["days"][0]
+        for k in ("recovery_h", "intensity", "hrv", "resting_hr", "body_battery", "run_km"):
+            self.assertIn(k, wd0)
+
 
 if __name__ == "__main__":
     unittest.main()

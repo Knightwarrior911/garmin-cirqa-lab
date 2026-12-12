@@ -161,6 +161,7 @@ BASELINE_SPECS = [
     ("vo2", "vo2_max", "ml/kg/min", 1, True, 1, False),
     ("respiration", "respiration_avg", "brpm", 1, None, 1, False),
     ("pulse-ox", "spo2_avg", "%", 1, True, 1, False),
+    ("fitness-age", "fitness_age", "yrs", 1, False, 1, False),
     ("skin-temperature", "skin_temperature", "°C", 1, None, 2, True),
 ]
 
@@ -374,7 +375,24 @@ def compute_weekday_patterns(days, activities, today_iso, period):
     start = (today - timedelta(days=window - 1)).isoformat()
 
     buckets = [
-        {"weekday": i, "label": WEEKDAY_NAMES[i], "sleep": [], "stress": [], "readiness": [], "steps": [], "load": [], "sessions": 0}
+        {
+            "weekday": i,
+            "label": WEEKDAY_NAMES[i],
+            "sleep": [],
+            "readiness": [],
+            "recovery": [],
+            "intensity": [],
+            "stress": [],
+            "hrv": [],
+            "rhr": [],
+            "bb": [],
+            "steps": [],
+            "load": [],
+            "run_km": [],
+            "sessions": 0,
+            "run_sessions": 0,
+            "strength_sessions": 0,
+        }
         for i in range(7)
     ]
 
@@ -386,27 +404,47 @@ def compute_weekday_patterns(days, activities, today_iso, period):
         b = buckets[wd]
         if finite(d.get("sleep_seconds")):
             b["sleep"].append(d["sleep_seconds"] / 3600.0)
-        if finite(d.get("stress_avg")):
-            b["stress"].append(d["stress_avg"])
         if finite(d.get("training_readiness")):
             b["readiness"].append(d["training_readiness"])
+        if finite(d.get("recovery_time_hours")):
+            b["recovery"].append(d["recovery_time_hours"])
+        if finite(d.get("intensity_minutes")):
+            b["intensity"].append(d["intensity_minutes"])
+        if finite(d.get("stress_avg")):
+            b["stress"].append(d["stress_avg"])
+        if finite(d.get("hrv_last_night")):
+            b["hrv"].append(d["hrv_last_night"])
+        if finite(d.get("resting_hr")):
+            b["rhr"].append(d["resting_hr"])
+        if finite(d.get("body_battery_high")):
+            b["bb"].append(d["body_battery_high"])
         if finite(d.get("steps")):
             b["steps"].append(d["steps"])
 
     act_load_by_day = {}
-    act_count_by_wd = [0] * 7
+    run_km_by_day = {}
     for a in activities:
         dt = activity_day(a)
         if not dt or not (start <= dt <= today_iso):
             continue
         wd = date.fromisoformat(dt).weekday()
-        act_count_by_wd[wd] += 1
+        buckets[wd]["sessions"] += 1
+        cat = sport_category(a.get("type"))
+        if cat == "Running":
+            buckets[wd]["run_sessions"] += 1
+            if finite(a.get("distance_m")) and a["distance_m"] > 0:
+                run_km_by_day[dt] = run_km_by_day.get(dt, 0.0) + (a["distance_m"] / 1000.0)
+        elif cat == "Strength":
+            buckets[wd]["strength_sessions"] += 1
         if finite(a.get("training_load")):
             act_load_by_day[dt] = act_load_by_day.get(dt, 0.0) + a["training_load"]
 
     for dt, load_val in act_load_by_day.items():
         wd = date.fromisoformat(dt).weekday()
         buckets[wd]["load"].append(load_val)
+    for dt, km_val in run_km_by_day.items():
+        wd = date.fromisoformat(dt).weekday()
+        buckets[wd]["run_km"].append(km_val)
 
     rows = []
     for i, b in enumerate(buckets):
@@ -416,17 +454,195 @@ def compute_weekday_patterns(days, activities, today_iso, period):
                 "label": b["label"],
                 "sleep_h": _avg(b["sleep"], 2),
                 "sleep_n": len(b["sleep"]),
-                "stress": _avg(b["stress"], 0),
-                "stress_n": len(b["stress"]),
                 "readiness": _avg(b["readiness"], 0),
                 "readiness_n": len(b["readiness"]),
+                "recovery_h": _avg(b["recovery"], 1),
+                "recovery_n": len(b["recovery"]),
+                "intensity": _avg(b["intensity"], 0),
+                "intensity_n": len(b["intensity"]),
+                "stress": _avg(b["stress"], 0),
+                "stress_n": len(b["stress"]),
+                "hrv": _avg(b["hrv"], 0),
+                "hrv_n": len(b["hrv"]),
+                "resting_hr": _avg(b["rhr"], 1),
+                "resting_hr_n": len(b["rhr"]),
+                "body_battery": _avg(b["bb"], 0),
+                "body_battery_n": len(b["bb"]),
                 "steps": _avg(b["steps"], 0),
                 "steps_n": len(b["steps"]),
                 "load_avg": _avg(b["load"], 0),
-                "sessions": act_count_by_wd[i],
+                "run_km": _avg(b["run_km"], 1),
+                "run_sessions": b["run_sessions"],
+                "strength_sessions": b["strength_sessions"],
+                "sessions": b["sessions"],
             }
         )
     return {"window_days": window, "days": rows}
+
+
+def _monday_of(iso_str):
+    d = date.fromisoformat(iso_str)
+    return (d - timedelta(days=d.weekday())).isoformat()
+
+
+def compute_running_insights(activities, today_iso, period):
+    """Weekly running volume in kilometres (Mon-Sun), pace & HR efficiency insights."""
+    today = date.fromisoformat(today_iso)
+    this_monday = today - timedelta(days=today.weekday())
+    start_period = (today - timedelta(days=period - 1)).isoformat()
+
+    all_runs = [
+        a
+        for a in activities
+        if a.get("type") in RUN_TYPES
+        and activity_day(a)
+        and activity_day(a) <= today_iso
+        and finite(a.get("duration_s"))
+        and a["duration_s"] > 0
+    ]
+
+    # Build exact 8-week Monday-Sunday running volume series (in kilometres)
+    week_starts = [
+        (this_monday - timedelta(days=7 * w)).isoformat() for w in range(7, -1, -1)
+    ]
+    by_week = {ws: [] for ws in week_starts}
+    for r in all_runs:
+        ws = _monday_of(activity_day(r))
+        if ws in by_week:
+            by_week[ws].append(r)
+
+    weekly_series = []
+    for ws in week_starts:
+        items = by_week[ws]
+        known_km = [a["distance_m"] / 1000.0 for a in items if finite(a.get("distance_m")) and a["distance_m"] > 0]
+        loads = [a["training_load"] for a in items if finite(a.get("training_load"))]
+        mins = sum(a["duration_s"] for a in items) / 60.0
+        weekly_series.append(
+            {
+                "week_start": ws,
+                "is_current": ws == this_monday.isoformat(),
+                "km": round(sum(known_km), 2) if known_km else (0.0 if not items else None),
+                "runs": len(items),
+                "known_distance_runs": len(known_km),
+                "minutes": round(mins, 0),
+                "load": round(sum(loads), 0) if loads else None,
+            }
+        )
+
+    completed_4w = [w["km"] for w in weekly_series[-5:-1] if finite(w["km"])]
+    avg_4w_km = round(mean(completed_4w), 1) if completed_4w else None
+    cur_week = weekly_series[-1]
+
+    # Period-scoped running metrics
+    period_runs = [a for a in all_runs if activity_day(a) >= start_period]
+    known_dist_runs = [a for a in period_runs if finite(a.get("distance_m")) and a["distance_m"] > 0]
+    total_km = round(sum(a["distance_m"] for a in known_dist_runs) / 1000.0, 2) if known_dist_runs else 0.0
+    total_min = round(sum(a["duration_s"] for a in period_runs) / 60.0, 0)
+    longest_km = round(max((a["distance_m"] / 1000.0 for a in known_dist_runs), default=0.0), 2) if known_dist_runs else None
+
+    # Weighted average pace across runs with valid distance
+    sum_dur = sum(a["duration_s"] for a in known_dist_runs)
+    sum_dist_km = sum(a["distance_m"] for a in known_dist_runs) / 1000.0
+    avg_pace = round(sum_dur / sum_dist_km, 1) if sum_dist_km > 0 else None
+    avg_hr = _avg([a.get("avg_hr") for a in period_runs], 0)
+    avg_ae = _avg([a.get("aerobic_effect") for a in period_runs], 1)
+    loads_p = [a["training_load"] for a in period_runs if finite(a.get("training_load"))]
+
+    # Pace & HR trend: compare recent half vs earlier half of distance-bearing runs
+    efficiency_note = None
+    chron = list(reversed(known_dist_runs))
+    if len(chron) >= 4:
+        mid = len(chron) // 2
+        early, late = chron[:mid], chron[mid:]
+        e_pace = sum(a["duration_s"] for a in early) / (sum(a["distance_m"] for a in early) / 1000.0)
+        l_pace = sum(a["duration_s"] for a in late) / (sum(a["distance_m"] for a in late) / 1000.0)
+        e_hr = _avg([a.get("avg_hr") for a in early], 1)
+        l_hr = _avg([a.get("avg_hr") for a in late], 1)
+        pace_diff = round(l_pace - e_pace)
+        hr_diff = round(l_hr - e_hr, 1) if (e_hr is not None and l_hr is not None) else None
+        if pace_diff <= -5 and (hr_diff is None or hr_diff <= 2):
+            efficiency_note = f"Recent runs averaged {abs(pace_diff)}s/km faster" + (f" with similar heart rate ({hr_diff:+.0f} bpm)" if hr_diff is not None else "") + f" compared with earlier runs in this {period}-day window."
+        elif hr_diff is not None and hr_diff <= -3 and abs(pace_diff) <= 10:
+            efficiency_note = f"Heart rate averaged {abs(hr_diff):.0f} bpm lower at similar pace across your recent runs."
+        elif hr_diff is not None and hr_diff >= 4 and pace_diff >= 5:
+            efficiency_note = f"Recent runs ran {pace_diff}s/km slower with +{hr_diff:.0f} bpm higher heart rate—can signal heat, terrain, or accumulated fatigue."
+
+    recent_rows = []
+    for a in period_runs[:12]:
+        dist_km = round(a["distance_m"] / 1000.0, 2) if (finite(a.get("distance_m")) and a["distance_m"] > 0) else None
+        p_sec = round(a["duration_s"] / dist_km, 1) if dist_km else None
+        recent_rows.append(
+            {
+                "activity_id": a["activity_id"],
+                "date": activity_day(a),
+                "name": a.get("name") or "Run",
+                "type": a.get("type"),
+                "distance_km": dist_km,
+                "duration_min": round(a["duration_s"] / 60.0, 1),
+                "pace_s_per_km": p_sec,
+                "avg_hr": a.get("avg_hr"),
+                "training_load": a.get("training_load"),
+                "aerobic_effect": a.get("aerobic_effect"),
+                "rpe": (a.get("feedback") or {}).get("rpe"),
+            }
+        )
+
+    return {
+        "period": period,
+        "current_week": {
+            **cur_week,
+            "avg_4w_km": avg_4w_km,
+            "delta_vs_4w": round(cur_week["km"] - avg_4w_km, 1) if (finite(cur_week["km"]) and finite(avg_4w_km)) else None,
+        },
+        "weekly_km": weekly_series,
+        "avg_4w_km": avg_4w_km,
+        "period_totals": {
+            "runs": len(period_runs),
+            "known_distance_runs": len(known_dist_runs),
+            "total_km": total_km,
+            "total_minutes": total_min,
+            "longest_km": longest_km,
+            "avg_pace_s_per_km": avg_pace,
+            "avg_hr": avg_hr,
+            "avg_aerobic_effect": avg_ae,
+            "total_load": round(sum(loads_p), 0) if loads_p else None,
+        },
+        "efficiency_note": efficiency_note,
+        "recent_runs": recent_rows,
+    }
+
+
+def compute_fitness_age_summary(days, today_iso):
+    """Extract latest Garmin Fitness Age & contributing components."""
+    latest = next(
+        (
+            d
+            for d in reversed(days)
+            if d.get("date", "") <= today_iso
+            and (finite(d.get("fitness_age")) or (d.get("watch") or {}).get("fitness_age"))
+        ),
+        None,
+    )
+    if not latest:
+        return {"available": False}
+    w = (latest.get("watch") or {}).get("fitness_age") or {}
+    fa = latest.get("fitness_age") if finite(latest.get("fitness_age")) else w.get("fitness_age")
+    ca = latest.get("chronological_age") if finite(latest.get("chronological_age")) else w.get("chronological_age")
+    ach = latest.get("achievable_fitness_age") if finite(latest.get("achievable_fitness_age")) else w.get("achievable_fitness_age")
+    diff = round(fa - ca, 1) if (finite(fa) and finite(ca)) else None
+    gap_to_ach = round(fa - ach, 1) if (finite(fa) and finite(ach)) else None
+    components = w.get("components") or []
+    return {
+        "available": finite(fa),
+        "date": latest["date"],
+        "fitness_age": round(fa, 1) if finite(fa) else None,
+        "chronological_age": round(ca, 1) if finite(ca) else None,
+        "achievable_fitness_age": round(ach, 1) if finite(ach) else None,
+        "previous_fitness_age": w.get("previous_fitness_age"),
+        "diff_from_chronological": diff,
+        "gap_to_achievable": gap_to_ach,
+        "components": components,
+    }
 
 
 def compute_activity_summary(days, activities, today_iso, period):
@@ -521,6 +737,125 @@ def compute_activity_summary(days, activities, today_iso, period):
         "bands": (latest_focus_day.get("watch") or {}).get("load_focus", []) if latest_focus_day else [],
     }
 
+    # Enhanced Strength vs Running vs Other split + 8-week cadence + next-day readiness impact
+    split = {}
+    for bucket_name in ("Strength", "Running", "Other"):
+        split[bucket_name] = {
+            "label": bucket_name,
+            "sessions": 0,
+            "minutes": 0.0,
+            "load": 0.0,
+            "load_count": 0,
+            "hrs": [],
+            "rpes": [],
+        }
+    for a in period_acts:
+        cat = sport_category(a.get("type"))
+        key = cat if cat in ("Strength", "Running") else "Other"
+        b = split[key]
+        b["sessions"] += 1
+        if finite(a.get("duration_s")):
+            b["minutes"] += a["duration_s"] / 60.0
+        if finite(a.get("training_load")):
+            b["load"] += a["training_load"]
+            b["load_count"] += 1
+        if finite(a.get("avg_hr")):
+            b["hrs"].append(a["avg_hr"])
+        if finite((a.get("feedback") or {}).get("rpe")):
+            b["rpes"].append(a["feedback"]["rpe"])
+
+    total_sess = max(1, len(period_acts))
+    total_min_denom = max(1.0, total_minutes)
+    total_load_denom = max(1.0, sum(known_loads)) if known_loads else 1.0
+    pillars_mix = []
+    for key in ("Strength", "Running", "Other"):
+        b = split[key]
+        pillars_mix.append(
+            {
+                "label": key,
+                "sessions": b["sessions"],
+                "session_pct": round((b["sessions"] / total_sess) * 100) if len(period_acts) else 0,
+                "minutes": round(b["minutes"], 0),
+                "minutes_pct": round((b["minutes"] / total_min_denom) * 100) if total_minutes else 0,
+                "avg_minutes": round(b["minutes"] / b["sessions"], 0) if b["sessions"] else None,
+                "load": round(b["load"], 0) if b["load_count"] else None,
+                "load_pct": round((b["load"] / total_load_denom) * 100) if (b["load_count"] and known_loads) else None,
+                "avg_hr": _avg(b["hrs"], 0),
+                "avg_rpe": _avg(b["rpes"], 1),
+            }
+        )
+
+    # 8-week Strength vs Running cadence
+    this_monday = today - timedelta(days=today.weekday())
+    wk_keys = [(this_monday - timedelta(days=7 * w)).isoformat() for w in range(7, -1, -1)]
+    wk_mix = {
+        ws: {"week_start": ws, "strength": 0, "running": 0, "other": 0, "strength_min": 0.0, "running_min": 0.0, "running_km": 0.0, "load": 0.0}
+        for ws in wk_keys
+    }
+    cats_by_day = {}
+    for a in activities:
+        dt = activity_day(a)
+        if not dt or dt > today_iso:
+            continue
+        cat = sport_category(a.get("type"))
+        key = cat if cat in ("Strength", "Running") else "Other"
+        if dt >= start:
+            cats_by_day.setdefault(dt, set()).add(key)
+        ws = _monday_of(dt)
+        if ws in wk_mix:
+            if key == "Strength":
+                wk_mix[ws]["strength"] += 1
+                if finite(a.get("duration_s")):
+                    wk_mix[ws]["strength_min"] += a["duration_s"] / 60.0
+            elif key == "Running":
+                wk_mix[ws]["running"] += 1
+                if finite(a.get("duration_s")):
+                    wk_mix[ws]["running_min"] += a["duration_s"] / 60.0
+                if finite(a.get("distance_m")) and a["distance_m"] > 0:
+                    wk_mix[ws]["running_km"] += a["distance_m"] / 1000.0
+            else:
+                wk_mix[ws]["other"] += 1
+            if finite(a.get("training_load")):
+                wk_mix[ws]["load"] += a["training_load"]
+
+    weekly_mix = [
+        {
+            **wk_mix[ws],
+            "strength_min": round(wk_mix[ws]["strength_min"], 0),
+            "running_min": round(wk_mix[ws]["running_min"], 0),
+            "running_km": round(wk_mix[ws]["running_km"], 1),
+            "load": round(wk_mix[ws]["load"], 0),
+        }
+        for ws in wk_keys
+    ]
+
+    # Next-day Readiness response after Strength vs Running vs Double vs Rest days
+    next_ready = {"Strength": [], "Running": [], "Both": [], "Rest": []}
+    same_day_doubles = 0
+    for offset in range(period, 0, -1):
+        dt = (today - timedelta(days=offset)).isoformat()
+        nxt = (today - timedelta(days=offset - 1)).isoformat()
+        cats = cats_by_day.get(dt, set())
+        has_s, has_r = "Strength" in cats, "Running" in cats
+        if has_s and has_r:
+            same_day_doubles += 1
+        nxt_row = day_map.get(nxt) or {}
+        if finite(nxt_row.get("training_readiness")):
+            bucket = "Both" if (has_s and has_r) else "Strength" if has_s else "Running" if has_r else "Rest"
+            next_ready[bucket].append(nxt_row["training_readiness"])
+
+    recovery_response = {
+        "after_strength": _avg(next_ready["Strength"], 0),
+        "after_strength_n": len(next_ready["Strength"]),
+        "after_running": _avg(next_ready["Running"], 0),
+        "after_running_n": len(next_ready["Running"]),
+        "after_both": _avg(next_ready["Both"], 0),
+        "after_both_n": len(next_ready["Both"]),
+        "after_rest": _avg(next_ready["Rest"], 0),
+        "after_rest_n": len(next_ready["Rest"]),
+        "same_day_doubles": same_day_doubles,
+    }
+
     return {
         "period": period,
         "sessions": len(period_acts),
@@ -530,6 +865,9 @@ def compute_activity_summary(days, activities, today_iso, period):
         "load_known": len(known_loads),
         "rated_sessions": rated_count,
         "breakdown": breakdown,
+        "pillars_mix": pillars_mix,
+        "weekly_mix": weekly_mix,
+        "recovery_response": recovery_response,
         "daily": daily,
         "load_focus": load_focus,
     }
@@ -802,7 +1140,59 @@ def _build_action_cards(days, activities, baselines, comparisons, weekday_patter
                 metric_badge=f"{worst['label']} dip",
             )
 
-    # 8. Unrated recent sessions prompt (makes subjective review actionable)
+    # 8. Fitness Age ("Body Age") insight if available
+    fa = compute_fitness_age_summary(days, today_iso)
+    if fa.get("available") and fa.get("diff_from_chronological") is not None:
+        diff = fa["diff_from_chronological"]
+        comps = [c for c in fa.get("components") or [] if finite(c.get("potential_reduction")) and c["potential_reduction"] > 0]
+        top_comp = max(comps, key=lambda c: c["potential_reduction"], default=None)
+        comp_advice = (
+            f"Garmin's biggest lever is {top_comp['label']} (currently {top_comp['value']} {top_comp['unit']} vs target {top_comp['target']} {top_comp['unit']})."
+            if top_comp
+            else (
+                f"Achievable Garmin Fitness Age is {fa['achievable_fitness_age']:.1f} yrs."
+                if finite(fa.get("achievable_fitness_age"))
+                else "Keep consistent vigorous minutes and resting heart rate trends."
+            )
+        )
+        if diff <= -2.0:
+            add(
+                "positive",
+                "Fitness age",
+                f"Fitness age is {abs(diff):.1f} years younger than your age ({fa['fitness_age']:.1f} yrs)",
+                f"Recorded on {fa['date']} (chronological {fa['chronological_age']:.0f} yrs).",
+                comp_advice,
+                metric_id="fitness-age",
+                metric_badge=f"{fa['fitness_age']:.1f} yrs",
+            )
+        elif diff >= 1.0:
+            add(
+                "watch",
+                "Fitness age",
+                f"Fitness age is {diff:+.1f} years vs your chronological age ({fa['fitness_age']:.1f} yrs)",
+                f"Recorded on {fa['date']} (chronological {fa['chronological_age']:.0f} yrs).",
+                comp_advice,
+                metric_id="fitness-age",
+                metric_badge=f"{fa['fitness_age']:.1f} yrs",
+            )
+
+    # 9. Weekly running km vs 4-week norm
+    run_info = compute_running_insights(activities, today_iso, 28)
+    cw = run_info["current_week"]
+    if finite(cw.get("km")) and finite(cw.get("avg_4w_km")) and cw["avg_4w_km"] >= 5:
+        ratio = cw["km"] / cw["avg_4w_km"]
+        if ratio >= 1.35:
+            add(
+                "watch",
+                "Running volume",
+                f"This week's running ({cw['km']:.1f} km) is {round((ratio - 1) * 100)}% above your 4-week norm",
+                f"4-week average is {cw['avg_4w_km']:.1f} km/week ({cw['runs']} runs recorded this week).",
+                "Keep remaining sessions easy and monitor recovery time so volume ramps smoothly.",
+                metric_id="running-week",
+                metric_badge=f"{cw['km']:.1f} km",
+            )
+
+    # 10. Unrated recent sessions prompt (makes subjective review actionable)
     recent_acts = [
         a for a in activities
         if activity_day(a) and activity_day(a) >= (today - timedelta(days=6)).isoformat()
@@ -958,7 +1348,7 @@ def overview_extras(conn, today_iso, now_dt=None):
     now_dt = now_dt or local_now()
     days = [store.day_to_dict(r) for r in store.get_days(conn, 90)]
     feedback = {r["activity_id"]: dict(r) for r in conn.execute("SELECT * FROM session_feedback")}
-    activities = store.get_activities(conn, 150)
+    activities = store.get_activities(conn, 200)
     for a in activities:
         a["feedback"] = feedback.get(a["activity_id"])
         a["rpe_load"] = _session_rpe_load(a)
@@ -967,11 +1357,19 @@ def overview_extras(conn, today_iso, now_dt=None):
     comparisons = compute_comparisons(days, activities, today_iso, 7)
     weekday_patterns = compute_weekday_patterns(days, activities, today_iso, 28)
     activity_summary = compute_activity_summary(days, activities, today_iso, 7)
+    running_insights = compute_running_insights(activities, today_iso, 28)
+    fitness_age = compute_fitness_age_summary(days, today_iso)
     cards = _build_action_cards(
         days, activities, baselines, comparisons, weekday_patterns, activity_summary, today_iso
     )
     brief = build_daily_brief(days, activities, baselines, cards, today_iso, now_dt)
-    return {"brief": brief, "baselines": baselines}
+    return {
+        "brief": brief,
+        "baselines": baselines,
+        "running_week": running_insights["current_week"],
+        "running_weeks": running_insights["weekly_km"],
+        "fitness_age": fitness_age,
+    }
 
 
 def dashboard(conn, today_iso, period=28, now_dt=None):
@@ -991,6 +1389,8 @@ def dashboard(conn, today_iso, period=28, now_dt=None):
     comparisons = compute_comparisons(days, activities, today_iso, period)
     weekday_patterns = compute_weekday_patterns(days, activities, today_iso, period)
     activity_summary = compute_activity_summary(days, activities, today_iso, period)
+    running_insights = compute_running_insights(activities, today_iso, period)
+    fitness_age = compute_fitness_age_summary(days, today_iso)
     cards = _build_action_cards(
         days, activities, baselines, comparisons, weekday_patterns, activity_summary, today_iso
     )
@@ -1001,10 +1401,14 @@ def dashboard(conn, today_iso, period=28, now_dt=None):
     start = (today - timedelta(days=period - 1)).isoformat()
     by_date = {d["date"]: d for d in days if d.get("date")}
     load_by_date = {}
+    run_km_by_date = {}
     for a in activities:
         dt = activity_day(a)
-        if dt and start <= dt <= today_iso and finite(a.get("training_load")):
-            load_by_date[dt] = round(load_by_date.get(dt, 0.0) + a["training_load"], 1)
+        if dt and start <= dt <= today_iso:
+            if finite(a.get("training_load")):
+                load_by_date[dt] = round(load_by_date.get(dt, 0.0) + a["training_load"], 1)
+            if a.get("type") in RUN_TYPES and finite(a.get("distance_m")) and a["distance_m"] > 0:
+                run_km_by_date[dt] = round(run_km_by_date.get(dt, 0.0) + a["distance_m"] / 1000.0, 2)
 
     series = []
     for offset in range(period - 1, -1, -1):
@@ -1026,7 +1430,9 @@ def dashboard(conn, today_iso, period=28, now_dt=None):
                 "intensity": d.get("intensity_minutes"),
                 "acute_load": d.get("acute_load"),
                 "exercise_load": load_by_date.get(dt),
+                "run_km": run_km_by_date.get(dt),
                 "recovery_h": d.get("recovery_time_hours"),
+                "fitness_age": d.get("fitness_age"),
             }
         )
 
@@ -1040,6 +1446,8 @@ def dashboard(conn, today_iso, period=28, now_dt=None):
         "comparisons": comparisons,
         "weekday_patterns": weekday_patterns,
         "activity_summary": activity_summary,
+        "running_insights": running_insights,
+        "fitness_age": fitness_age,
         "series": series,
         "recent_activities": activities[:40],
     }

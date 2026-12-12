@@ -9,6 +9,7 @@ const esc = (v) =>
         c
       ],
   );
+const clone = (v) => JSON.parse(JSON.stringify(v));
 const numeric = (v) => typeof v === "number" && Number.isFinite(v);
 const num = (v, d = 0) =>
   numeric(v) ? v.toLocaleString(undefined, { maximumFractionDigits: d }) : "—";
@@ -25,10 +26,47 @@ const fmtHours = (h) => {
   return `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, "0")}m`;
 };
 const fmtHoursShort = (h) => (numeric(h) ? `${h.toFixed(1)}h` : "—");
+const fmtPace = (sec) =>
+  numeric(sec) && sec > 0
+    ? `${Math.floor(Math.round(sec) / 60)}:${String(Math.round(sec) % 60).padStart(2, "0")} /km`
+    : "—";
+
+// All 11 customizable Weekly Rhythm (Mon-Sun) metrics
+const RHYTHM_SPECS = [
+  { key: "sleep_h", label: "Sleep", name: "sleep", fmt: (v) => fmtHoursShort(v), longFmt: (v) => fmtHours(v), higherGood: true, countKey: "sleep_n" },
+  { key: "readiness", label: "Readiness", name: "readiness", fmt: (v) => `${num(v)}`, longFmt: (v) => `${num(v)}/100`, higherGood: true, countKey: "readiness_n" },
+  { key: "recovery_h", label: "Recovery time", name: "recovery time", fmt: (v) => `${num(v, 0)}h`, longFmt: (v) => `${num(v, 1)}h`, higherGood: false, countKey: "recovery_n" },
+  { key: "intensity", label: "Intensity min", name: "intensity minutes", fmt: (v) => `${num(v)}`, longFmt: (v) => `${num(v)} min`, higherGood: true, countKey: "intensity_n" },
+  { key: "stress", label: "Stress", name: "stress", fmt: (v) => `${num(v)}`, longFmt: (v) => `${num(v)}/100`, higherGood: false, countKey: "stress_n" },
+  { key: "run_km", label: "Running km", name: "running distance", fmt: (v) => `${num(v, 1)}k`, longFmt: (v) => `${num(v, 1)} km`, higherGood: null, countKey: "run_sessions" },
+  { key: "hrv", label: "Overnight HRV", name: "overnight HRV", fmt: (v) => `${num(v)}`, longFmt: (v) => `${num(v)} ms`, higherGood: true, countKey: "hrv_n" },
+  { key: "resting_hr", label: "Resting HR", name: "resting HR", fmt: (v) => `${num(v, 0)}`, longFmt: (v) => `${num(v, 1)} bpm`, higherGood: false, countKey: "resting_hr_n" },
+  { key: "body_battery", label: "Body Battery", name: "Body Battery peak", fmt: (v) => `${num(v)}`, longFmt: (v) => `${num(v)}/100`, higherGood: true, countKey: "body_battery_n" },
+  { key: "steps", label: "Steps", name: "steps", fmt: (v) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : num(v)), longFmt: (v) => `${num(v)} steps`, higherGood: true, countKey: "steps_n" },
+  { key: "load_avg", label: "Exercise load", name: "training load", fmt: (v) => `${num(v)}`, longFmt: (v) => `${num(v)} load`, higherGood: null, countKey: "sessions" },
+];
+
+const COMP_KEYS = [
+  { key: "exercise_load", label: "Recorded exercise load" },
+  { key: "active_minutes", label: "Recorded workout time" },
+  { key: "training_readiness", label: "Training readiness" },
+  { key: "sleep_seconds", label: "Sleep duration" },
+  { key: "sleep_score", label: "Sleep score" },
+  { key: "hrv_last_night", label: "Overnight HRV" },
+  { key: "resting_hr", label: "Resting heart rate" },
+  { key: "body_battery_high", label: "Body Battery peak" },
+  { key: "stress_avg", label: "Daily stress" },
+  { key: "intensity_minutes", label: "Intensity minutes" },
+  { key: "steps", label: "Daily steps" },
+  { key: "acute_load", label: "Acute load" },
+];
 
 const SERIES_METRICS = [
   { key: "sleep_h", label: "Sleep duration", unit: "h", fmt: (v) => fmtHours(v) },
   { key: "readiness", label: "Readiness", unit: "/100", fmt: (v) => `${num(v)}/100` },
+  { key: "recovery_h", label: "Recovery time", unit: "h", fmt: (v) => `${num(v, 1)}h` },
+  { key: "intensity", label: "Intensity minutes", unit: "min", fmt: (v) => `${num(v)} min` },
+  { key: "run_km", label: "Daily running km", unit: "km", fmt: (v) => `${num(v, 1)} km` },
   { key: "hrv", label: "Overnight HRV", unit: "ms", fmt: (v) => `${num(v)} ms` },
   { key: "resting_hr", label: "Resting heart rate", unit: "bpm", fmt: (v) => `${num(v)} bpm` },
   { key: "sleep_score", label: "Sleep score", unit: "/100", fmt: (v) => `${num(v)}/100` },
@@ -37,23 +75,40 @@ const SERIES_METRICS = [
   { key: "exercise_load", label: "Daily exercise load", unit: "load", fmt: (v) => `${num(v)} load` },
   { key: "acute_load", label: "Acute load", unit: "load", fmt: (v) => `${num(v)} load` },
   { key: "steps", label: "Daily steps", unit: "steps", fmt: (v) => num(v) },
-  { key: "intensity", label: "Intensity minutes", unit: "min", fmt: (v) => `${num(v)} min` },
-  { key: "recovery_h", label: "Recovery time", unit: "h", fmt: (v) => `${num(v, 1)}h` },
+  { key: "fitness_age", label: "Fitness age", unit: "yrs", fmt: (v) => `${num(v, 1)} yrs` },
 ];
 
 const EXPLORER_PRESETS = [
   { label: "Sleep vs Readiness", a: "sleep_h", b: "readiness" },
-  { label: "Exercise Load vs HRV", a: "exercise_load", b: "hrv" },
+  { label: "Exercise Load vs Recovery", a: "exercise_load", b: "recovery_h" },
+  { label: "Running km vs HRV", a: "run_km", b: "hrv" },
   { label: "Stress vs Resting HR", a: "stress", b: "resting_hr" },
-  { label: "Sleep Score vs Body Battery", a: "sleep_score", b: "body_battery_high" },
 ];
+
+const PATTERNS_PREF_KEY = "cirqa.patterns.prefs.v1";
+const defaultPatternPrefs = () => ({
+  rhythm: ["sleep_h", "readiness", "recovery_h", "intensity", "stress", "run_km"],
+  comparisons: COMP_KEYS.map((c) => c.key),
+});
+
+let pPrefs = defaultPatternPrefs();
+try {
+  const saved = JSON.parse(localStorage.getItem(PATTERNS_PREF_KEY));
+  if (saved && Array.isArray(saved.rhythm) && Array.isArray(saved.comparisons)) {
+    const rValid = saved.rhythm.filter((k) => RHYTHM_SPECS.some((s) => s.key === k));
+    const cValid = saved.comparisons.filter((k) => COMP_KEYS.some((c) => c.key === k));
+    if (rValid.length) pPrefs.rhythm = [...new Set(rValid)];
+    if (cValid.length) pPrefs.comparisons = [...new Set(cValid)];
+  }
+} catch {}
 
 let period = 28;
 let cardFilter = "all";
-let rhythmKey = "sleep_h";
+let rhythmKey = pPrefs.rhythm[0] || "sleep_h";
 let metricA = "sleep_h";
 let metricB = "readiness";
 let payload = null;
+let pDraft = null;
 
 async function api(url, options) {
   const res = await fetch(url, options);
@@ -70,55 +125,23 @@ async function api(url, options) {
 function renderRhythm() {
   const wp = payload?.weekday_patterns;
   if (!wp) return;
+  const activeSpecs = pPrefs.rhythm
+    .map((k) => RHYTHM_SPECS.find((s) => s.key === k))
+    .filter(Boolean);
+  if (!activeSpecs.some((s) => s.key === rhythmKey)) {
+    rhythmKey = activeSpecs[0]?.key || "sleep_h";
+  }
+
+  $("rhythm-tabs").innerHTML = activeSpecs
+    .map(
+      (s) =>
+        `<button type="button" data-rhythm="${s.key}" aria-pressed="${s.key === rhythmKey}">${esc(s.label)}</button>`,
+    )
+    .join("");
   $("rhythm-sub").textContent =
     `Your average by day of the week across the last ${wp.window_days} days.`;
-  document.querySelectorAll("[data-rhythm]").forEach((btn) => {
-    btn.setAttribute("aria-pressed", String(btn.dataset.rhythm === rhythmKey));
-  });
 
-  const cfg = {
-    sleep_h: {
-      name: "sleep",
-      fmt: (v) => fmtHoursShort(v),
-      longFmt: (v) => fmtHours(v),
-      higherGood: true,
-      countKey: "sleep_n",
-      unitWord: "hours",
-    },
-    readiness: {
-      name: "readiness",
-      fmt: (v) => `${num(v)}`,
-      longFmt: (v) => `${num(v)}/100`,
-      higherGood: true,
-      countKey: "readiness_n",
-      unitWord: "points",
-    },
-    stress: {
-      name: "stress",
-      fmt: (v) => `${num(v)}`,
-      longFmt: (v) => `${num(v)}/100`,
-      higherGood: false,
-      countKey: "stress_n",
-      unitWord: "points",
-    },
-    steps: {
-      name: "steps",
-      fmt: (v) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : num(v)),
-      longFmt: (v) => `${num(v)} steps`,
-      higherGood: true,
-      countKey: "steps_n",
-      unitWord: "steps",
-    },
-    load_avg: {
-      name: "training load",
-      fmt: (v) => `${num(v)}`,
-      longFmt: (v) => `${num(v)} load`,
-      higherGood: null,
-      countKey: "sessions",
-      unitWord: "load",
-    },
-  }[rhythmKey];
-
+  const cfg = RHYTHM_SPECS.find((s) => s.key === rhythmKey) || RHYTHM_SPECS[0];
   const validDays = wp.days.filter((d) => numeric(d[rhythmKey]));
   const vals = validDays.map((d) => d[rhythmKey]);
   const minV = vals.length ? Math.min(...vals) : 0;
@@ -137,15 +160,20 @@ function renderRhythm() {
         : validDays.reduce((a, b) => (b[rhythmKey] < a[rhythmKey] ? b : a));
   }
 
-  // Plain-English takeaway sentence
   if (bestDay && worstDay) {
     if (rhythmKey === "sleep_h") {
       const gapMins = Math.round((bestDay.sleep_h - worstDay.sleep_h) * 60);
       $("rhythm-takeaway").textContent =
-        `You sleep longest on ${bestDay.label} (${cfg.longFmt(bestDay.sleep_h)}) and shortest on ${worstDay.label} (${cfg.longFmt(worstDay.sleep_h)}) — a ${fmtHours(gapMins / 60)} swing across the week.`;
+        `Longest sleep on ${bestDay.label} (${cfg.longFmt(bestDay.sleep_h)}), shortest on ${worstDay.label} (${cfg.longFmt(worstDay.sleep_h)}) — a ${fmtHours(gapMins / 60)} swing across the week.`;
     } else if (rhythmKey === "stress") {
       $("rhythm-takeaway").textContent =
         `Calmest on ${bestDay.label} (${cfg.longFmt(bestDay.stress)}) and highest daytime stress on ${worstDay.label} (${cfg.longFmt(worstDay.stress)}).`;
+    } else if (rhythmKey === "recovery_h") {
+      $("rhythm-takeaway").textContent =
+        `Lowest recovery debt on ${bestDay.label} (${cfg.longFmt(bestDay.recovery_h)}) and highest on ${worstDay.label} (${cfg.longFmt(worstDay.recovery_h)}).`;
+    } else if (rhythmKey === "run_km") {
+      $("rhythm-takeaway").textContent =
+        `Longest run days average ${cfg.longFmt(bestDay.run_km)} on ${bestDay.label}; lightest on ${worstDay.label} (${cfg.longFmt(worstDay.run_km)}).`;
     } else if (rhythmKey === "load_avg") {
       $("rhythm-takeaway").textContent =
         `Heaviest training days are ${bestDay.label} (${cfg.longFmt(bestDay.load_avg)} avg) and lightest are ${worstDay.label} (${cfg.longFmt(worstDay.load_avg)} avg).`;
@@ -163,7 +191,7 @@ function renderRhythm() {
     .map((d) => {
       const v = d[rhythmKey];
       const pct = numeric(v)
-        ? Math.max(12, ((v - floor) / Math.max(1e-6, maxV - floor)) * 100)
+        ? Math.max(10, ((v - floor) / Math.max(1e-6, maxV - floor)) * 100)
         : 0;
       const cls =
         !numeric(v)
@@ -176,19 +204,164 @@ function renderRhythm() {
               ? "is-worst"
               : "is-mid";
       const meta =
-        rhythmKey === "load_avg"
-          ? `${d.sessions}×`
+        rhythmKey === "load_avg" || rhythmKey === "run_km"
+          ? `${d[cfg.countKey] || 0}×`
           : `${d[cfg.countKey] || 0}d`;
       return `<div class="rhythm-col ${cls}">
         <span class="rhythm-val">${numeric(v) ? esc(cfg.fmt(v)) : "—"}</span>
         <div class="rhythm-bar-slot">
-          <div class="rhythm-bar-fill" style="height:${numeric(v) ? Math.round((pct / 100) * 124) : 4}px"></div>
+          <div class="rhythm-bar-fill" style="height:${numeric(v) ? Math.round((pct / 100) * 116) : 4}px"></div>
         </div>
         <span class="rhythm-day">${esc(d.label)}</span>
         <span class="rhythm-meta">${esc(meta)}</span>
       </div>`;
     })
     .join("");
+}
+
+function renderRunningInsights() {
+  const r = payload?.running_insights;
+  if (!r) return;
+  const pt = r.period_totals;
+  const cw = r.current_week;
+
+  $("running-sub").textContent =
+    `Last ${r.period} days: ${pt.runs} recorded run${pt.runs === 1 ? "" : "s"} (${pt.known_distance_runs}/${pt.runs} with recorded kilometres).`;
+
+  $("running-kpis").innerHTML = `
+    <div class="kpi-box"><span>This week</span><strong>${numeric(cw.km) ? num(cw.km, 1) : "—"}<small>km</small></strong></div>
+    <div class="kpi-box"><span>4-week avg</span><strong>${numeric(r.avg_4w_km) ? num(r.avg_4w_km, 1) : "—"}<small>km/wk</small></strong></div>
+    <div class="kpi-box"><span>${r.period}-day total</span><strong>${num(pt.total_km, 1)}<small>km</small></strong></div>
+    <div class="kpi-box"><span>Avg pace</span><strong>${pt.avg_pace_s_per_km ? fmtPace(pt.avg_pace_s_per_km).replace(" /km", "") : "—"}<small>/km</small></strong></div>
+    <div class="kpi-box"><span>Avg run HR</span><strong>${numeric(pt.avg_hr) ? num(pt.avg_hr) : "—"}<small>bpm</small></strong></div>
+  `;
+
+  if (r.efficiency_note) {
+    $("running-efficiency").textContent = r.efficiency_note;
+    $("running-efficiency").hidden = false;
+  } else {
+    $("running-efficiency").hidden = true;
+  }
+
+  $("running-week-caption").textContent =
+    `Monday–Sunday kilometres · Longest run in ${r.period}d: ${numeric(pt.longest_km) ? num(pt.longest_km, 2) + " km" : "—"}${numeric(pt.avg_aerobic_effect) ? " · Mean aerobic effect: " + num(pt.avg_aerobic_effect, 1) : ""}`;
+
+  const weeks = r.weekly_km || [];
+  const maxKm = Math.max(5, ...weeks.map((w) => (numeric(w.km) ? w.km : 0)));
+  $("running-weeks-chart").innerHTML = weeks
+    .map((w) => {
+      const hasVal = numeric(w.km) && w.km > 0;
+      const h = hasVal ? Math.max(8, Math.round((w.km / maxKm) * 104)) : 4;
+      return `<div class="wk-col">
+        <span class="wk-col-val">${numeric(w.km) ? num(w.km, 1) + " km" : "—"}</span>
+        <div class="wk-col-slot">
+          <div class="wk-col-bar ${w.is_current ? "is-current" : ""} ${!hasVal ? "is-zero" : ""}" style="height:${h}px"></div>
+        </div>
+        <span class="wk-col-lbl">${esc(w.is_current ? "This wk" : dateLabel(w.week_start))}</span>
+        <span class="wk-col-runs">${w.runs} run${w.runs === 1 ? "" : "s"}</span>
+      </div>`;
+    })
+    .join("");
+
+  const recent = r.recent_runs || [];
+  $("running-recent-table").innerHTML = recent.length
+    ? `<table><thead><tr><th>Date</th><th>Run</th><th>Distance</th><th>Pace</th><th>Avg HR</th><th>Load</th><th>Aerobic</th></tr></thead><tbody>${recent
+        .map(
+          (a) =>
+            `<tr><td>${esc(dateLabel(a.date))}</td><td><a class="text-link" href="/activity?id=${encodeURIComponent(a.activity_id)}">${esc(a.name)}</a></td><td>${numeric(a.distance_km) ? num(a.distance_km, 2) + " km" : "—"}</td><td>${fmtPace(a.pace_s_per_km)}</td><td>${numeric(a.avg_hr) ? num(a.avg_hr) + " bpm" : "—"}</td><td>${numeric(a.training_load) ? num(a.training_load) : "—"}</td><td>${numeric(a.aerobic_effect) ? num(a.aerobic_effect, 1) : "—"}</td></tr>`,
+        )
+        .join("")}</tbody></table>`
+    : '<p class="empty">No runs recorded in this window.</p>';
+}
+
+function renderWorkoutMix() {
+  const act = payload?.activity_summary;
+  if (!act) return;
+  const pillars = act.pillars_mix || [];
+  const colors = { Strength: "#4f46e5", Running: "#1e5aa8", Other: "#94a3b8" };
+
+  $("mix-summary-line").textContent =
+    `${act.sessions} sessions (${num(act.total_minutes)} min) across ${act.active_days} of ${act.period} days.`;
+
+  const activePillars = pillars.filter((p) => p.sessions > 0);
+  $("mix-split-bar").innerHTML = activePillars.length
+    ? `<div class="mix-track">${activePillars.map((p) => `<div style="width:${Math.max(4, p.minutes_pct)}%;background:${colors[p.label]}" title="${esc(p.label)}: ${p.minutes_pct}% of workout time"></div>`).join("")}</div>
+       <div class="mix-legend">${activePillars.map((p) => `<span><i style="background:${colors[p.label]}"></i>${esc(p.label)}: ${p.minutes_pct}% of time (${p.sessions} sessions)</span>`).join("")}</div>`
+    : '<p class="empty">No workouts recorded in this window.</p>';
+
+  $("mix-pillars").innerHTML = pillars
+    .map(
+      (p) => `<div class="mix-tile">
+        <div class="mix-tile-head">
+          <strong style="color:${colors[p.label]}">${esc(p.label)}</strong>
+          <span>${p.sessions} sessions (${p.session_pct}%)</span>
+        </div>
+        <div class="mix-stat-line"><span>Total time</span><strong>${num(p.minutes)} min (${p.minutes_pct}%)</strong></div>
+        <div class="mix-stat-line"><span>Avg session</span><strong>${numeric(p.avg_minutes) ? num(p.avg_minutes) + " min" : "—"}</strong></div>
+        <div class="mix-stat-line"><span>Garmin load</span><strong>${numeric(p.load) ? num(p.load) + (numeric(p.load_pct) ? " (" + p.load_pct + "%)" : "") : "—"}</strong></div>
+        <div class="mix-stat-line"><span>Avg HR / RPE</span><strong>${numeric(p.avg_hr) ? num(p.avg_hr) + " bpm" : "—"}${numeric(p.avg_rpe) ? " · RPE " + num(p.avg_rpe, 1) : ""}</strong></div>
+      </div>`,
+    )
+    .join("");
+
+  const rr = act.recovery_response || {};
+  $("mix-recovery").innerHTML = `<h3>How your next-day Readiness responds</h3>
+    <p class="stamp" style="margin:0">Average Garmin Readiness the morning after each training day type (${rr.same_day_doubles || 0} same-day Strength + Run doubles in this window).</p>
+    <div class="mix-rec-grid">
+      <div class="mix-rec-item"><span>After Strength (${rr.after_strength_n || 0}d)</span><strong>${numeric(rr.after_strength) ? num(rr.after_strength) + "/100" : "—"}</strong></div>
+      <div class="mix-rec-item"><span>After Running (${rr.after_running_n || 0}d)</span><strong>${numeric(rr.after_running) ? num(rr.after_running) + "/100" : "—"}</strong></div>
+      <div class="mix-rec-item"><span>After Both (${rr.after_both_n || 0}d)</span><strong>${numeric(rr.after_both) ? num(rr.after_both) + "/100" : "—"}</strong></div>
+      <div class="mix-rec-item"><span>After Rest (${rr.after_rest_n || 0}d)</span><strong>${numeric(rr.after_rest) ? num(rr.after_rest) + "/100" : "—"}</strong></div>
+    </div>`;
+
+  const wmix = act.weekly_mix || [];
+  $("mix-weekly-table").innerHTML = `<table><thead><tr><th>Week of</th><th>Strength</th><th>Running</th><th>Run km</th><th>Other</th><th>Total load</th></tr></thead><tbody>${[
+    ...wmix,
+  ]
+    .reverse()
+    .map(
+      (w) =>
+        `<tr><td>${esc(dateLabel(w.week_start))}</td><td>${w.strength}× (${num(w.strength_min)}m)</td><td>${w.running}× (${num(w.running_min)}m)</td><td>${w.running_km > 0 ? num(w.running_km, 1) + " km" : "—"}</td><td>${w.other || "—"}</td><td>${w.load > 0 ? num(w.load) : "—"}</td></tr>`,
+    )
+    .join("")}</tbody></table>`;
+}
+
+function renderFitnessAge() {
+  const fa = payload?.fitness_age;
+  if (!fa || !fa.available) {
+    $("fitness-age-panel").innerHTML =
+      '<p class="muted">Garmin Fitness Age has not been synced into your database yet. Go to <strong>Today</strong> and tap <strong>Sync</strong> to pull your latest Garmin Fitness Age and contributing levers.</p>';
+    return;
+  }
+  const diff = fa.diff_from_chronological;
+  const diffLabel = numeric(diff)
+    ? diff < 0
+      ? `<span class="tag tag-positive">${Math.abs(diff).toFixed(1)} yrs younger than ${num(fa.chronological_age)}</span>`
+      : diff > 0
+        ? `<span class="tag tag-caution">+${diff.toFixed(1)} yrs vs ${num(fa.chronological_age)}</span>`
+        : `<span class="tag tag-neutral">Matches age (${num(fa.chronological_age)})</span>`
+    : "";
+
+  const comps = (fa.components || [])
+    .map(
+      (c) => `<div class="bodyage-comp">
+        <div class="bodyage-comp-head">
+          <span>${esc(c.label)}</span>
+          <strong>${numeric(c.value) ? num(c.value, 1) + " " + esc(c.unit) : "—"}</strong>
+        </div>
+        <small>${numeric(c.target) ? `Target: ${num(c.target, 1)} ${esc(c.unit)}` : ""}${numeric(c.potential_reduction) && c.potential_reduction > 0 ? ` · Potential -${num(c.potential_reduction, 1)} yrs` : ""}</small>
+      </div>`,
+    )
+    .join("");
+
+  $("fitness-age-panel").innerHTML = `
+    <div class="bodyage-hero">
+      <div class="bodyage-num">${num(fa.fitness_age, 1)}<small>years</small></div>
+    </div>
+    <div style="margin-bottom:12px">${diffLabel}</div>
+    <p class="stamp">${numeric(fa.achievable_fitness_age) ? `Achievable Garmin Fitness Age: ${num(fa.achievable_fitness_age, 1)} yrs · ` : ""}Recorded ${esc(dateLabel(fa.date))}</p>
+    ${comps || '<p class="stamp">Component breakdown appears when supplied by Garmin.</p>'}
+  `;
 }
 
 function renderCards() {
@@ -222,7 +395,11 @@ function renderCards() {
   }
 
   const labelFor = (p) =>
-    p === "action" ? "Action needed" : p === "positive" ? "Working well" : "Worth watching";
+    p === "action"
+      ? "Action needed"
+      : p === "positive"
+        ? "Working well"
+        : "Worth watching";
 
   $("cards-list").innerHTML = shown
     .map((c) => {
@@ -261,7 +438,8 @@ function fmtCompDelta(item) {
     const m = Math.round(item.change * 60);
     return `${m > 0 ? "+" : ""}${m} min`;
   }
-  if (item.key === "steps") return `${sign}${Math.round(item.change).toLocaleString()}`;
+  if (item.key === "steps")
+    return `${sign}${Math.round(item.change).toLocaleString()}`;
   const d = Math.abs(item.change) < 10 && item.change % 1 !== 0 ? 1 : 0;
   return `${sign}${item.change.toFixed(d)}${item.unit === "/100" ? "" : " " + item.unit}`;
 }
@@ -272,22 +450,25 @@ function renderScorecard() {
   $("comparison-dates").textContent =
     `${dateLabel(comp.current_start)}–${dateLabel(comp.current_end)} compared with ${dateLabel(comp.previous_start)}–${dateLabel(comp.previous_end)} (today excluded).`;
 
-  $("scorecard-table").innerHTML = comp.items
-    .map((item) => {
-      const deltaTxt = fmtCompDelta(item);
-      const unitShown = item.key === "sleep_seconds" ? "" : item.unit;
-      return `<a class="comp-row" href="/#metric/${encodeURIComponent(item.metric_id)}/history">
-        <div>
-          <span class="comp-name">${esc(item.label)}</span>
-          <span class="comp-sub">Prior: ${esc(fmtCompValue(item, item.previous))}${unitShown ? " " + esc(unitShown) : ""} · ${item.current_count}/${item.expected} days</span>
-        </div>
-        <div class="comp-right">
-          <span class="comp-val">${esc(fmtCompValue(item, item.current))}${unitShown ? " " + esc(unitShown) : ""}</span>
-          <span class="comp-delta ${esc(item.tone || "")}">${deltaTxt ? esc(deltaTxt) : "Low coverage"}</span>
-        </div>
-      </a>`;
-    })
-    .join("");
+  const visible = comp.items.filter((i) => pPrefs.comparisons.includes(i.key));
+  $("scorecard-table").innerHTML = visible.length
+    ? visible
+        .map((item) => {
+          const deltaTxt = fmtCompDelta(item);
+          const unitShown = item.key === "sleep_seconds" ? "" : item.unit;
+          return `<a class="comp-row" href="/#metric/${encodeURIComponent(item.metric_id)}/history">
+            <div>
+              <span class="comp-name">${esc(item.label)}</span>
+              <span class="comp-sub">Prior: ${esc(fmtCompValue(item, item.previous))}${unitShown ? " " + esc(unitShown) : ""} · ${item.current_count}/${item.expected} days</span>
+            </div>
+            <div class="comp-right">
+              <span class="comp-val">${esc(fmtCompValue(item, item.current))}${unitShown ? " " + esc(unitShown) : ""}</span>
+              <span class="comp-delta ${esc(item.tone || "")}">${deltaTxt ? esc(deltaTxt) : "Low coverage"}</span>
+            </div>
+          </a>`;
+        })
+        .join("")
+    : '<p class="empty">No comparison metrics selected. Click Choose metrics to enable them.</p>';
 }
 
 function initExplorerSelectors() {
@@ -439,7 +620,7 @@ function renderLoadAndMix() {
   const daily = act.daily || [];
 
   $("load-summary-line").textContent =
-    `${act.sessions} sessions across ${act.active_days} of ${act.period} days · ${num(act.total_minutes)} min${numeric(act.total_load) ? " · " + num(act.total_load) + " Garmin load" : ""}`;
+    `${act.sessions} sessions across ${act.active_days} of ${act.period} days${numeric(act.total_load) ? " · " + num(act.total_load) + " Garmin load" : ""}`;
 
   const loads = daily.map((d) => d.load).filter(numeric);
   const acutes = daily.map((d) => d.acute_load).filter(numeric);
@@ -557,7 +738,7 @@ function renderLoadAndMix() {
   }
 
   const mix = act.breakdown || [];
-  $("mix-summary-line").textContent =
+  $("all-sports-sub").textContent =
     `${act.rated_sessions} of ${act.sessions} sessions rated with subjective effort.`;
   if (!mix.length) {
     $("sport-mix").innerHTML =
@@ -596,6 +777,24 @@ function renderLoadAndMix() {
         })
         .join("")
     : '<p class="empty">No recent sessions recorded.</p>';
+}
+
+function openCustomizeDialog() {
+  pDraft = clone(pPrefs);
+  drawCustomizeDialog();
+  $("pc-msg").textContent = "";
+  $("patterns-custom-dialog").showModal();
+}
+
+function drawCustomizeDialog() {
+  $("pc-rhythm-list").innerHTML = RHYTHM_SPECS.map(
+    (s) =>
+      `<label class="chip-check"><input type="checkbox" data-pc-rhythm="${s.key}" ${pDraft.rhythm.includes(s.key) ? "checked" : ""}><span>${esc(s.label)}</span></label>`,
+  ).join("");
+  $("pc-comp-list").innerHTML = COMP_KEYS.map(
+    (c) =>
+      `<label class="chip-check"><input type="checkbox" data-pc-comp="${c.key}" ${pDraft.comparisons.includes(c.key) ? "checked" : ""}><span>${esc(c.label)}</span></label>`,
+  ).join("");
 }
 
 function openFeedbackDialog(activityId = null) {
@@ -637,7 +836,10 @@ async function load() {
     $("insights-content").hidden = false;
     $("review-date").textContent = `As of ${dateLabel(payload.today)}`;
     renderRhythm();
+    renderRunningInsights();
+    renderWorkoutMix();
     renderCards();
+    renderFitnessAge();
     renderScorecard();
     renderExplorer();
     renderLoadAndMix();
@@ -649,6 +851,10 @@ async function load() {
 }
 
 document.addEventListener("click", (e) => {
+  if (e.target.closest("[data-open-customize]") || e.target.id === "customize-patterns") {
+    openCustomizeDialog();
+    return;
+  }
   const pBtn = e.target.closest("[data-period]");
   if (pBtn) {
     period = Number(pBtn.dataset.period);
@@ -686,6 +892,49 @@ document.addEventListener("click", (e) => {
     openFeedbackDialog();
   }
 });
+
+$("pc-close").onclick = () => $("patterns-custom-dialog").close();
+$("pc-reset").onclick = () => {
+  pDraft = defaultPatternPrefs();
+  drawCustomizeDialog();
+};
+$("pc-form").addEventListener("change", (e) => {
+  if (e.target.matches("[data-pc-rhythm]")) {
+    const k = e.target.dataset.pcRhythm;
+    if (e.target.checked) {
+      pDraft.rhythm = [...new Set([...pDraft.rhythm, k])];
+    } else if (pDraft.rhythm.length > 1) {
+      pDraft.rhythm = pDraft.rhythm.filter((x) => x !== k);
+    } else {
+      e.target.checked = true;
+      $("pc-msg").textContent = "Keep at least one Weekly Rhythm metric.";
+    }
+  }
+  if (e.target.matches("[data-pc-comp]")) {
+    const k = e.target.dataset.pcComp;
+    if (e.target.checked) {
+      pDraft.comparisons = [...new Set([...pDraft.comparisons, k])];
+    } else if (pDraft.comparisons.length > 1) {
+      pDraft.comparisons = pDraft.comparisons.filter((x) => x !== k);
+    } else {
+      e.target.checked = true;
+      $("pc-msg").textContent = "Keep at least one Period Comparison metric.";
+    }
+  }
+});
+$("pc-form").onsubmit = (e) => {
+  e.preventDefault();
+  pPrefs = clone(pDraft);
+  if (!pPrefs.rhythm.includes(rhythmKey)) rhythmKey = pPrefs.rhythm[0];
+  try {
+    localStorage.setItem(PATTERNS_PREF_KEY, JSON.stringify(pPrefs));
+    $("patterns-custom-dialog").close();
+  } catch {
+    $("pc-msg").textContent = "Applied for this tab; browser storage unavailable.";
+  }
+  renderRhythm();
+  renderScorecard();
+};
 
 $("metric-a").onchange = () => {
   metricA = $("metric-a").value;

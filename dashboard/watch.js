@@ -8,6 +8,11 @@ const esc = (v) =>
         c
       ],
   );
+const clone = (v) => JSON.parse(JSON.stringify(v));
+const findLast = (arr, fn) => {
+  for (let i = arr.length - 1; i >= 0; i--) if (fn(arr[i], i)) return arr[i];
+  return undefined;
+};
 const numeric = (v) => typeof v === "number" && Number.isFinite(v);
 const valid = (v) => numeric(v) && v >= 0;
 const num = (v, d = 0) =>
@@ -16,8 +21,7 @@ const hours = (s) =>
   valid(s)
     ? `${Math.floor(Math.round(s / 60) / 60)}h ${String(Math.round(s / 60) % 60).padStart(2, "0")}m`
     : "—";
-const hoursShort = (h) =>
-  numeric(h) ? `${h.toFixed(1)}h` : "—";
+const hoursShort = (h) => (numeric(h) ? `${h.toFixed(1)}h` : "—");
 const words = (v) =>
   typeof v === "string"
     ? v
@@ -59,6 +63,9 @@ let days = [],
   activities = [],
   brief = null,
   baselines = {},
+  runningWeek = null,
+  runningWeeks = [],
+  fitnessAge = null,
   range = 28,
   stripMetric = "readiness",
   refreshing = false,
@@ -100,6 +107,29 @@ const DEFINITIONS = [
     info: "Recorded time asleep and sleep stages. Awake time is separate. Timeline times use this device's local time zone.",
   },
   {
+    id: "recovery",
+    title: "Recovery time",
+    field: "recovery_time_hours",
+    unit: "h",
+    color: "#b45309",
+    info: "Garmin's recorded recovery time before your next hard session. Not a live countdown.",
+  },
+  {
+    id: "intensity",
+    title: "Intensity minutes",
+    field: "intensity_minutes",
+    unit: "min",
+    color: "#b45309",
+    info: "Daily Garmin intensity minutes (vigorous minutes count twice).",
+  },
+  {
+    id: "running-week",
+    title: "Weekly running",
+    unit: "km",
+    color: "#1e5aa8",
+    info: "Monday–Sunday recorded running distance in kilometres across synced Garmin runs.",
+  },
+  {
     id: "hrv",
     title: "HRV",
     field: "hrv_weekly_avg",
@@ -117,14 +147,6 @@ const DEFINITIONS = [
     info: "Garmin's recorded energy estimate. Intraday points appear only when returned; gaps over 30 minutes stay disconnected.",
   },
   {
-    id: "recovery",
-    title: "Recovery time",
-    field: "recovery_time_hours",
-    unit: "h",
-    color: "#b45309",
-    info: "Garmin's recorded recovery time before the next hard session. Not a live countdown.",
-  },
-  {
     id: "heart-rate",
     title: "Resting heart rate",
     field: "resting_hr",
@@ -139,6 +161,14 @@ const DEFINITIONS = [
     unit: "/100",
     color: "#b45309",
     info: "Garmin's daily average stress. Missing readings are never treated as low stress.",
+  },
+  {
+    id: "fitness-age",
+    title: "Fitness age",
+    field: "fitness_age",
+    unit: "yrs",
+    color: "#1d6f42",
+    info: "Garmin's native Fitness Age estimate based on your resting heart rate, vigorous activity and body composition inputs.",
   },
   {
     id: "status",
@@ -172,14 +202,6 @@ const DEFINITIONS = [
     unit: "×",
     color: "#1e5aa8",
     info: "Garmin's acute-to-chronic workload ratio.",
-  },
-  {
-    id: "intensity",
-    title: "Intensity minutes",
-    field: "intensity_minutes",
-    unit: "min",
-    color: "#b45309",
-    info: "Daily Garmin intensity minutes (vigorous minutes count twice).",
   },
   {
     id: "calories",
@@ -234,25 +256,51 @@ const DEFINITIONS = [
   },
 ];
 
-const DEFAULT_FACE = ["readiness", "sleep", "hrv", "body-battery"];
+const WEEK_STRIP_SPECS = [
+  { id: "readiness", label: "Readiness", fmt: (v) => `${Math.round(v)}`, unit: "/100", color: "#1d6f42", fixedMax: 100 },
+  { id: "sleep", label: "Sleep", fmt: (v) => hoursShort(v), unit: "h", color: "#4f46e5", fixedMax: 9.5 },
+  { id: "recovery", label: "Recovery time", fmt: (v) => `${num(v, 0)}h`, unit: "h", color: "#b45309", fixedMax: null },
+  { id: "intensity", label: "Intensity min", fmt: (v) => `${Math.round(v)}`, unit: "min", color: "#b45309", fixedMax: null },
+  { id: "hrv-night", label: "Overnight HRV", fmt: (v) => `${Math.round(v)}`, unit: "ms", color: "#4f46e5", fixedMax: null },
+  { id: "heart-rate", label: "Resting HR", fmt: (v) => `${Math.round(v)}`, unit: "bpm", color: "#b91c1c", fixedMax: null },
+  { id: "stress", label: "Stress", fmt: (v) => `${Math.round(v)}`, unit: "/100", color: "#b45309", fixedMax: 100 },
+  { id: "body-battery-high", label: "Body Battery peak", fmt: (v) => `${Math.round(v)}`, unit: "/100", color: "#1e5aa8", fixedMax: 100 },
+  { id: "steps", label: "Steps", fmt: (v) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`), unit: "steps", color: "#1d6f42", fixedMax: null },
+  { id: "acute-load", label: "Acute load", fmt: (v) => `${Math.round(v)}`, unit: "load", color: "#1e5aa8", fixedMax: null },
+  { id: "calories", label: "Active kcal", fmt: (v) => `${Math.round(v)}`, unit: "kcal", color: "#b45309", fixedMax: null },
+];
+
+const DEFAULT_FACE = ["readiness", "sleep", "recovery", "intensity"];
 const DEFAULT_PINS = [
-  "recovery",
+  "running-week",
+  "hrv",
+  "body-battery",
   "heart-rate",
   "stress",
+  "fitness-age",
   "status",
   "steps",
   "acute-load",
-  "load-ratio",
-  "intensity",
 ];
-const PREF_KEY = "cirqa.watch.layout.v3";
+const DEFAULT_STRIP = [
+  "readiness",
+  "sleep",
+  "recovery",
+  "intensity",
+  "hrv-night",
+  "heart-rate",
+  "stress",
+];
+const PREF_KEY = "cirqa.watch.layout.v4";
 
 const defaults = () => ({
   face: [...DEFAULT_FACE],
   pins: [...DEFAULT_PINS],
   order: DEFINITIONS.map((d) => d.id),
+  strip: [...DEFAULT_STRIP],
 });
 const definition = (id) => DEFINITIONS.find((d) => d.id === id);
+const stripSpec = (id) => WEEK_STRIP_SPECS.find((s) => s.id === id);
 
 let prefs = defaults();
 try {
@@ -265,6 +313,9 @@ try {
     Array.isArray(p.pins) &&
     Array.isArray(p.order)
   ) {
+    const validStrip = Array.isArray(p.strip)
+      ? [...new Set(p.strip.filter(stripSpec))]
+      : [];
     prefs = {
       face: p.face,
       pins: [...new Set(p.pins.filter(definition))],
@@ -274,9 +325,11 @@ try {
           ...DEFINITIONS.map((d) => d.id),
         ]),
       ],
+      strip: validStrip.length ? validStrip : [...DEFAULT_STRIP],
     };
   }
 } catch {}
+if (!prefs.strip.includes(stripMetric)) stripMetric = prefs.strip[0];
 
 const raw = (d, def) =>
   def.extra
@@ -285,12 +338,19 @@ const raw = (d, def) =>
 const recordedValue = (v, def) =>
   def.text ? typeof v === "string" && v.length > 0 : numeric(v);
 const metricDay = (def) =>
-  days.findLast((d) => recordedValue(raw(d, def), def));
+  findLast(days, (d) => recordedValue(raw(d, def), def));
 const stamp = (d) =>
   d
     ? `${dateLabel(d.date)}${d.date === overview.today ? " · today" : ""}`
     : "Not recorded";
 
+const runs = () =>
+  activities.filter(
+    (a) =>
+      RUN_TYPES.has(a.type) &&
+      String(a.start_local || a.start_iso || "").slice(0, 10) <=
+        (overview.today || "9999"),
+  );
 const pace = (a) =>
   valid(a?.distance_m) &&
   a.distance_m > 0 &&
@@ -304,6 +364,36 @@ const paceText = (p) =>
     : "—";
 
 function summary(def) {
+  if (def.id === "running-week") {
+    const cw = runningWeek;
+    if (cw) {
+      const kmVal = numeric(cw.km) ? num(cw.km, 1) : "—";
+      const sub =
+        cw.runs > 0
+          ? `${cw.runs} run${cw.runs === 1 ? "" : "s"} this week` +
+            (cw.known_distance_runs < cw.runs
+              ? ` (${cw.known_distance_runs}/${cw.runs} with km)`
+              : "")
+          : "No runs recorded this week";
+      return {
+        value: kmVal,
+        unit: "km",
+        sub,
+        date: overview.today,
+        text: false,
+        number: cw.km,
+      };
+    }
+    return {
+      value: "0",
+      unit: "km",
+      sub: "Monday–Sunday",
+      date: overview.today,
+      text: false,
+      number: 0,
+    };
+  }
+
   const d = metricDay(def),
     v = raw(d, def);
   const dec = [
@@ -312,6 +402,7 @@ function summary(def) {
     "vo2_max",
     "respiration_avg",
     "skin_temperature",
+    "fitness_age",
   ].includes(def.field)
     ? 1
     : 0;
@@ -322,7 +413,12 @@ function summary(def) {
         ? hours(v)
         : num(v, dec),
     unit: def.unit,
-    sub: def.status && d?.[def.status] ? words(d[def.status]) : stamp(d),
+    sub:
+      def.id === "fitness-age" && fitnessAge?.available && numeric(fitnessAge.diff_from_chronological)
+        ? `${fitnessAge.diff_from_chronological <= 0 ? Math.abs(fitnessAge.diff_from_chronological).toFixed(1) + " yrs younger" : "+" + fitnessAge.diff_from_chronological.toFixed(1) + " yrs vs age"}`
+        : def.status && d?.[def.status]
+          ? words(d[def.status])
+          : stamp(d),
     date: d?.date,
     text: !!def.text,
     day: d,
@@ -331,6 +427,12 @@ function summary(def) {
 }
 
 function formatDeltaPhrase(def, b) {
+  if (def.id === "running-week") {
+    if (numeric(runningWeek?.avg_4w_km)) {
+      return `4-week avg: ${num(runningWeek.avg_4w_km, 1)} km/wk`;
+    }
+    return "Monday–Sunday recorded km";
+  }
   if (!b || !numeric(b.delta)) return "";
   const ref = b.ref_label || "baseline";
   if (def.id === "sleep") {
@@ -349,6 +451,11 @@ function formatDeltaPhrase(def, b) {
 }
 
 function formatShortDelta(def, b) {
+  if (def.id === "running-week") {
+    return numeric(runningWeek?.avg_4w_km)
+      ? `avg ${num(runningWeek.avg_4w_km, 1)} km`
+      : "";
+  }
   if (!b || !numeric(b.delta)) return "";
   if (def.id === "sleep") {
     const m = Math.round(b.delta * 60);
@@ -392,7 +499,13 @@ function pillarVisual(def, s) {
       ${pct !== null ? `<i class="scale-pin" style="left:${pct}%"></i>` : ""}
     </div>`;
   }
-  if (def.id === "hrv" && d && valid(d.hrv_baseline_low) && valid(d.hrv_baseline_high) && d.hrv_baseline_high > d.hrv_baseline_low) {
+  if (
+    def.id === "hrv" &&
+    d &&
+    valid(d.hrv_baseline_low) &&
+    valid(d.hrv_baseline_high) &&
+    d.hrv_baseline_high > d.hrv_baseline_low
+  ) {
     const lo = d.hrv_baseline_low,
       hi = d.hrv_baseline_high,
       v = d.hrv_weekly_avg;
@@ -407,6 +520,15 @@ function pillarVisual(def, s) {
   if (def.id === "sleep" && valid(s.number)) {
     const pct = Math.min(100, (s.number / (8 * 3600)) * 100);
     return `<div class="scale-track" aria-hidden="true"><div class="scale-fill" style="width:${pct.toFixed(1)}%;background:#4f46e5"></div></div>`;
+  }
+  if (def.id === "recovery" && valid(s.number)) {
+    const pct = Math.min(100, (s.number / 48) * 100);
+    const col = s.number >= 24 ? "#b45309" : "#1d6f42";
+    return `<div class="scale-track" aria-hidden="true"><div class="scale-fill" style="width:${pct.toFixed(1)}%;background:${col}"></div></div>`;
+  }
+  if (def.id === "running-week" && valid(s.number) && valid(runningWeek?.avg_4w_km) && runningWeek.avg_4w_km > 0) {
+    const pct = Math.min(100, (s.number / (runningWeek.avg_4w_km * 1.2)) * 100);
+    return `<div class="scale-track" aria-hidden="true"><div class="scale-fill" style="width:${pct.toFixed(1)}%;background:#1e5aa8"></div></div>`;
   }
   if (def.unit === "/100" && valid(s.number)) {
     return `<div class="scale-track" aria-hidden="true"><div class="scale-fill" style="width:${Math.min(100, s.number)}%;background:${metricColor(def, s)}"></div></div>`;
@@ -423,9 +545,13 @@ function pillarCard(id) {
   let context = "";
   let tone = b?.tone || "neutral";
   if (def.id === "hrv" && s.day?.hrv_baseline_low && s.day?.hrv_baseline_high) {
-    context = `${words(s.day.hrv_status) || "Recorded"} · ${num(s.day.hrv_baseline_low)}–${num(s.day.hrv_baseline_high)} ms band`;
-    if (String(s.day.hrv_status || "").toUpperCase() === "BALANCED") tone = "positive";
-    else if (["LOW", "UNBALANCED"].includes(String(s.day.hrv_status || "").toUpperCase())) tone = "caution";
+    context = `${words(s.day.hrv_status) || "Recorded"} · ${num(s.day.hrv_baseline_low)}–${num(s.day.hrv_baseline_high)} ms`;
+    if (String(s.day.hrv_status || "").toUpperCase() === "BALANCED")
+      tone = "positive";
+    else if (
+      ["LOW", "UNBALANCED"].includes(String(s.day.hrv_status || "").toUpperCase())
+    )
+      tone = "caution";
   } else if (def.id === "sleep" && valid(s.day?.sleep_score)) {
     const delta = formatDeltaPhrase(def, b);
     context = `Score ${num(s.day.sleep_score)}/100${delta ? " · " + delta : ""}`;
@@ -435,6 +561,17 @@ function pillarCard(id) {
   } else if (def.id === "readiness") {
     const delta = formatDeltaPhrase(def, b);
     context = `${words(s.day?.training_readiness_level) || "Recorded"}${delta ? " · " + delta : ""}`;
+  } else if (def.id === "running-week") {
+    context = `${s.sub}${numeric(runningWeek?.avg_4w_km) ? " · 4w avg " + num(runningWeek.avg_4w_km, 1) + " km" : ""}`;
+    tone = "neutral";
+  } else if (def.id === "fitness-age") {
+    context = fitnessAge?.available
+      ? s.sub + (numeric(fitnessAge.achievable_fitness_age) ? ` · Target ${num(fitnessAge.achievable_fitness_age, 1)}` : "")
+      : "Sync to fetch from Garmin";
+    tone =
+      fitnessAge?.available && fitnessAge.diff_from_chronological <= -1
+        ? "positive"
+        : "neutral";
   } else {
     context = formatDeltaPhrase(def, b) || s.sub;
   }
@@ -442,7 +579,7 @@ function pillarCard(id) {
   return `<a class="pillar" href="#metric/${id}/overview" style="--accent:${col}">
     <div class="pillar-head">
       <span class="pillar-name">${esc(def.title)}</span>
-      <span class="pillar-date">${esc(s.date === overview.today ? "Today" : dateLabel(s.date))}</span>
+      <span class="pillar-date">${esc(def.id === "running-week" ? "This week" : s.date === overview.today ? "Today" : dateLabel(s.date))}</span>
     </div>
     <div class="pillar-value ${s.text ? "text-value" : ""}">${esc(s.value)}<small>${esc(s.unit)}</small></div>
     ${pillarVisual(def, s)}
@@ -450,42 +587,47 @@ function pillarCard(id) {
   </a>`;
 }
 
-const WEEK_STRIP_SPECS = [
-  { id: "readiness", label: "Readiness", fmt: (v) => `${Math.round(v)}`, unit: "/100", color: "#1d6f42", fixedMax: 100 },
-  { id: "sleep", label: "Sleep", fmt: (v) => hoursShort(v), unit: "h", color: "#4f46e5", fixedMax: 9.5 },
-  { id: "hrv-night", label: "Overnight HRV", fmt: (v) => `${Math.round(v)}`, unit: "ms", color: "#4f46e5", fixedMax: null },
-  { id: "heart-rate", label: "Resting HR", fmt: (v) => `${Math.round(v)}`, unit: "bpm", color: "#b91c1c", fixedMax: null },
-  { id: "stress", label: "Stress", fmt: (v) => `${Math.round(v)}`, unit: "/100", color: "#b45309", fixedMax: 100 },
-];
-
 function weekStripPanel() {
-  const spec = WEEK_STRIP_SPECS.find((s) => s.id === stripMetric) || WEEK_STRIP_SPECS[0];
+  const activeSpecs = prefs.strip.map(stripSpec).filter(Boolean);
+  if (!activeSpecs.some((s) => s.id === stripMetric)) {
+    stripMetric = activeSpecs[0]?.id || "readiness";
+  }
+  const spec = stripSpec(stripMetric) || WEEK_STRIP_SPECS[0];
   const b = baselines[spec.id];
   const vals = b?.spark_7d || [];
   const dates = b?.spark_dates || [];
   const observed = vals.filter(numeric);
-  const maxVal = spec.fixedMax || (observed.length ? Math.max(...observed) * 1.15 : 100);
-  const minBase = spec.id === "heart-rate" && observed.length ? Math.max(0, Math.min(...observed) - 12) : 0;
+  const maxVal =
+    spec.fixedMax || (observed.length ? Math.max(...observed, 1) * 1.15 : 100);
+  const minBase =
+    spec.id === "heart-rate" && observed.length
+      ? Math.max(0, Math.min(...observed) - 12)
+      : 0;
 
   const avg28 = b?.avg_28d;
   const pctFor = (v) =>
     Math.max(8, Math.min(100, ((v - minBase) / Math.max(1e-6, maxVal - minBase)) * 100));
 
-  const avgLine =
+  // Position avg line cleanly inside the 112px bar slot (26px top value + 112px slot)
+  const avgBottomInSlot =
     numeric(avg28) && observed.length
-      ? `<div class="week-avg-line" style="bottom:${(32 + (pctFor(avg28) / 100) * 128).toFixed(1)}px"><span class="week-avg-label">28d avg: ${esc(spec.fmt(avg28))}</span></div>`
-      : "";
+      ? Math.round((pctFor(avg28) / 100) * 104)
+      : null;
 
   const cols = dates
     .map((dt, i) => {
       const v = vals[i];
       const isToday = dt === overview.today;
-      const hPct = numeric(v) ? pctFor(v) : 0;
-      const barH = numeric(v) ? Math.max(8, (hPct / 100) * 116) : 4;
-      return `<div class="week-col-wrap">
-        <div class="week-col">
-          <span class="week-col-val">${numeric(v) ? esc(spec.fmt(v)) : "—"}</span>
-          <div class="week-col-bar ${isToday ? "is-today" : ""} ${!numeric(v) ? "is-missing" : ""}" style="height:${barH.toFixed(0)}px;${numeric(v) && !isToday ? `background:${spec.color}` : ""}"></div>
+      const barH = numeric(v) ? Math.max(8, Math.round((pctFor(v) / 100) * 104)) : 4;
+      const lineMarkup =
+        avgBottomInSlot !== null
+          ? `<span class="week-avg-line" style="bottom:${avgBottomInSlot}px" aria-hidden="true"></span>`
+          : "";
+      return `<div class="week-col ${isToday ? "is-today-col" : ""}">
+        <span class="week-col-val">${numeric(v) ? esc(spec.fmt(v)) : "—"}</span>
+        <div class="week-col-slot">
+          ${lineMarkup}
+          <div class="week-col-bar ${isToday ? "is-today" : ""} ${!numeric(v) ? "is-missing" : ""}" style="height:${barH}px;${numeric(v) && !isToday ? `background:${spec.color}` : ""}"></div>
         </div>
         <span class="week-col-day">${esc(isToday ? "Today" : weekdayShort(dt))}</span>
       </div>`;
@@ -493,21 +635,26 @@ function weekStripPanel() {
     .join("");
 
   const avg7Txt = numeric(b?.avg_7d)
-    ? `7-day average: ${spec.fmt(b.avg_7d)}${spec.unit === "h" ? "" : " " + spec.unit}`
+    ? `7-day avg: ${spec.fmt(b.avg_7d)}${spec.unit === "h" ? "" : " " + spec.unit}`
     : "No readings in the last 7 days";
   const avg28Txt = numeric(avg28)
-    ? ` · 28-day average: ${spec.fmt(avg28)}${spec.unit === "h" ? "" : " " + spec.unit}`
+    ? ` · Dashed line = 28-day avg (${spec.fmt(avg28)}${spec.unit === "h" ? "" : " " + spec.unit})`
     : "";
 
   return `<section class="card" aria-label="Last 7 days">
     <div class="section-header">
       <h2>Last 7 days</h2>
-      <a class="text-link" href="/insights">Weekly rhythm →</a>
+      <div style="display:flex;gap:12px;align-items:center">
+        <button type="button" class="btn-ghost" data-customize style="padding:4px 8px;font-size:13px">Customize</button>
+        <a class="text-link" href="/insights">Weekly rhythm →</a>
+      </div>
     </div>
     <div class="week-strip-tabs" role="group" aria-label="7-day metric">
-      ${WEEK_STRIP_SPECS.map((s) => `<button type="button" data-strip="${s.id}" aria-pressed="${s.id === stripMetric}">${esc(s.label)}</button>`).join("")}
+      ${activeSpecs.map((s) => `<button type="button" data-strip="${s.id}" aria-pressed="${s.id === stripMetric}">${esc(s.label)}</button>`).join("")}
     </div>
-    <div class="week-bars">${avgLine}${cols}</div>
+    <div class="week-bars-outer">
+      <div class="week-bars">${cols}</div>
+    </div>
     <p class="week-strip-note">${esc(avg7Txt + avg28Txt)}</p>
   </section>`;
 }
@@ -515,8 +662,12 @@ function weekStripPanel() {
 function focusPanel() {
   const actions = brief?.top_actions || [];
   const labelFor = (p) =>
-    p === "action" ? "Needs attention" : p === "positive" ? "Going well" : "Worth watching";
-  return `<section class="card" aria-label="What needs attention">
+    p === "action"
+      ? "Needs attention"
+      : p === "positive"
+        ? "Going well"
+        : "Worth watching";
+  return `<section class="card" aria-label="Key takeaways">
     <div class="section-header">
       <h2>Key takeaways</h2>
       <a class="text-link" href="/insights">All patterns →</a>
@@ -536,7 +687,7 @@ function focusPanel() {
                 </a>`;
               })
               .join("")
-          : '<p class="muted">Everything looks steady today. Open Patterns to review your weekly rhythm and 28-day trends.</p>'
+          : '<p class="muted">Everything looks steady today. Open Patterns to review your weekly rhythm, running volume, and strength/running mix.</p>'
       }
     </div>
     <div class="brief-links-row">
@@ -558,7 +709,7 @@ function ledgerRow(id) {
     </div>
     <div class="ledger-right">
       <span class="ledger-val">${esc(s.value)}${s.unit ? " " + esc(s.unit) : ""}</span>
-      ${delta ? `<span class="ledger-delta ${esc(b.tone || "")}">${esc(delta)} vs avg</span>` : `<span class="ledger-delta">${esc(s.date ? dateLabel(s.date) : "—")}</span>`}
+      ${delta ? `<span class="ledger-delta ${esc(b?.tone || "")}">${esc(delta)}</span>` : `<span class="ledger-delta">${esc(s.date ? dateLabel(s.date) : "—")}</span>`}
     </div>
   </a>`;
 }
@@ -600,13 +751,13 @@ function home() {
       ${focusPanel()}
     </div>
 
-    <section class="ledger-section" aria-label="Other recorded metrics">
+    <section class="ledger-section" aria-label="Supporting metrics">
       <div class="section-header">
         <h2>Supporting metrics</h2>
         <button type="button" class="btn-ghost" data-customize>Edit layout</button>
       </div>
       <div class="ledger-grid">
-        ${secondaryIds.map(ledgerRow).join("") || '<p class="empty">No secondary metrics selected. Use Edit layout to add any metric.</p>'}
+        ${secondaryIds.map(ledgerRow).join("") || '<p class="empty">No supporting metrics selected. Use Edit layout to add any metric.</p>'}
       </div>
       ${
         moreIds.length
@@ -640,6 +791,18 @@ function related(ids) {
 }
 
 function baselineContextBanner(def) {
+  if (def.id === "running-week") {
+    const cw = runningWeek;
+    if (!cw) return "";
+    return `<div class="context-banner">
+      <div class="context-banner-stats">
+        <div class="context-stat"><span>This week</span><strong>${numeric(cw.km) ? num(cw.km, 1) + " km" : "—"}</strong></div>
+        <div class="context-stat"><span>4-week avg</span><strong>${numeric(cw.avg_4w_km) ? num(cw.avg_4w_km, 1) + " km" : "—"}</strong></div>
+        <div class="context-stat"><span>Runs this week</span><strong>${cw.runs}</strong></div>
+      </div>
+      <a class="text-link" href="/insights">Full running insights →</a>
+    </div>`;
+  }
   const b = baselines[def.id];
   if (!b || (b.avg_7d === null && b.avg_28d === null)) return "";
   const fmt = (v) =>
@@ -1019,7 +1182,64 @@ function activityRows(items) {
             `<a class="activity-row" href="/activity?id=${encodeURIComponent(a.activity_id)}"><div>${esc(a.name || words(a.type) || "Activity")}<span>${dateLabel(a.start_local || a.start_iso)} · ${num(valid(a.duration_s) ? a.duration_s / 60 : null)} min${valid(a.distance_m) && a.distance_m > 0 ? " · " + num(a.distance_m / 1000, 2) + " km" : ""}${valid(a.training_load) ? " · Load " + num(a.training_load) : ""}</span></div><b>${RUN_TYPES.has(a.type) && pace(a) ? paceText(pace(a)) + " /km" : num(a.avg_hr) + " bpm"}</b></a>`,
         )
         .join("")
-    : '<p class="empty">No recorded activities on this day.</p>';
+    : '<p class="empty">No recorded activities in this view.</p>';
+}
+
+function runningWeekDetail(isHistory) {
+  const weeks = runningWeeks || [];
+  const maxKm = Math.max(5, ...weeks.map((w) => (numeric(w.km) ? w.km : 0)));
+  const bars = weeks
+    .map((w) => {
+      const h = numeric(w.km) ? Math.max(6, Math.round((w.km / maxKm) * 104)) : 4;
+      return `<div class="week-col ${w.is_current ? "is-today-col" : ""}">
+        <span class="week-col-val">${numeric(w.km) ? num(w.km, 1) : "—"}</span>
+        <div class="week-col-slot">
+          <div class="week-col-bar ${w.is_current ? "is-today" : ""} ${!numeric(w.km) ? "is-missing" : ""}" style="height:${h}px"></div>
+        </div>
+        <span class="week-col-day">${esc(w.is_current ? "This wk" : dateLabel(w.week_start))}</span>
+      </div>`;
+    })
+    .join("");
+
+  const recentRuns = runs().slice(0, isHistory ? 25 : 8);
+  return `<div class="card" style="margin-bottom:20px">
+    <h3>Weekly running volume (kilometres)</h3>
+    <p class="stamp">Monday–Sunday recorded kilometres across the last 8 weeks.</p>
+    <div class="wk-km-bars">${bars}</div>
+  </div>
+  <div class="card">
+    <h3>${isHistory ? "Recorded runs" : "Recent runs"}</h3>
+    ${activityRows(recentRuns)}
+  </div>`;
+}
+
+function fitnessAgePanel() {
+  const fa = fitnessAge;
+  if (!fa || !fa.available) {
+    return `<div class="factor-panel"><h3>Body age components</h3><p class="muted">Garmin Fitness Age has not been synced yet. Tap <strong>Sync</strong> to fetch your latest Fitness Age, chronological comparison, and contributing levers from Garmin Connect.</p></div>`;
+  }
+  const comps = fa.components || [];
+  return `<div class="stats">
+    ${stat("Fitness age", num(fa.fitness_age, 1), "yrs")}
+    ${stat("Chronological age", num(fa.chronological_age, 0), "yrs")}
+    ${stat("Achievable target", num(fa.achievable_fitness_age, 1), "yrs")}
+    ${stat("Difference", numeric(fa.diff_from_chronological) ? (fa.diff_from_chronological > 0 ? "+" : "") + num(fa.diff_from_chronological, 1) : "—", "yrs")}
+  </div>
+  ${
+    comps.length
+      ? `<div class="factor-panel"><h3>Contributing factors</h3>${comps
+          .map(
+            (c) => `<div class="factor" style="--accent:#1d6f42">
+              <div class="factor-head">
+                <span>${esc(c.label)}</span>
+                <strong>${numeric(c.value) ? num(c.value, 1) + " " + esc(c.unit) : "—"}</strong>
+              </div>
+              <small>${numeric(c.target) ? `Garmin target: ${num(c.target, 1)} ${esc(c.unit)}` : ""}${numeric(c.potential_reduction) && c.potential_reduction > 0 ? ` · Potential -${num(c.potential_reduction, 1)} yrs` : ""}</small>
+            </div>`,
+          )
+          .join("")}</div>`
+      : ""
+  }`;
 }
 
 function details(def, view) {
@@ -1034,7 +1254,9 @@ function details(def, view) {
 
   let body = baselineContextBanner(def);
 
-  if (isHistory) {
+  if (def.id === "running-week") {
+    body += runningWeekDetail(isHistory);
+  } else if (isHistory) {
     body += `<div class="segments" aria-label="History range" style="margin-bottom:8px">${[7, 28, 90].map((n) => `<button type="button" data-range="${n}" aria-pressed="${range === n}">${n} days</button>`).join("")}</div>${
       def.text
         ? valueTable(
@@ -1065,9 +1287,12 @@ function details(def, view) {
     if (def.id === "readiness") {
       right = factorRows(d);
       below = related(["recovery", "hrv", "acute-load", "sleep"]);
+    } else if (def.id === "fitness-age") {
+      right = fitnessAgePanel();
+      below = historyChart(def);
     } else if (def.id === "status") {
       right = related(["vo2", "acute-load", "load-ratio", "hrv", "recovery"]);
-      below = loadFocus(days.findLast((r) => r.watch?.load_focus?.length));
+      below = loadFocus(findLast(days, (r) => r.watch?.load_focus?.length));
     } else if (def.id === "hrv") {
       right = `<div class="stats">${stat("Last night", num(d?.hrv_last_night), "ms")}${stat("7-day average", num(d?.hrv_weekly_avg), "ms")}${stat("Baseline low", num(d?.hrv_baseline_low), "ms")}${stat("Baseline high", num(d?.hrv_baseline_high), "ms")}</div>${baselineBand(d)}`;
       below = historyChart(
@@ -1116,7 +1341,7 @@ function details(def, view) {
       right = `<div class="stats">${stat("Active", num(d?.active_calories), "kcal")}${stat("Total", num(d?.total_calories), "kcal")}</div>${historyChart(def)}`;
     } else if (def.id === "acute-load") {
       right = related(["status", "load-ratio", "recovery"]);
-      below = loadFocus(days.findLast((r) => r.watch?.load_focus?.length));
+      below = loadFocus(findLast(days, (r) => r.watch?.load_focus?.length));
     }
     if (!right) right = historyChart(def);
     const nativeMessage =
@@ -1131,7 +1356,7 @@ function details(def, view) {
         ${nativeMessage ? `<p class="muted">${esc(nativeMessage)}</p>` : ""}
         <p class="stamp">${esc(stamp(d))}${d?.readiness_updated_at && def.id === "readiness" ? " · " + esc(d.readiness_updated_at.slice(11, 16)) : ""}</p>
         <p class="detail-copy">${esc(def.info || "Native Garmin measurement.")}</p>
-        ${!d ? '<p class="empty">No reading returned in stored history. Missing does not mean zero.</p>' : ""}
+        ${!d && def.id !== "fitness-age" ? '<p class="empty">No reading returned in stored history. Missing does not mean zero.</p>' : ""}
       </section>
       <section>${right}</section>
     </div>${below}`;
@@ -1154,7 +1379,7 @@ function report(kind) {
   const morning = kind === "morning";
   const ids = morning
     ? ["sleep", "hrv", "readiness", "recovery"]
-    : ["body-battery", "stress", "steps", "intensity"];
+    : ["body-battery", "stress", "intensity", "running-week"];
   const items = ids
     .map((id) => {
       const def = definition(id),
@@ -1287,7 +1512,7 @@ function render() {
 }
 
 function settings() {
-  draft = structuredClone(prefs);
+  draft = clone(prefs);
   drawSettings();
   $("custom-message").textContent = "";
   $("custom-dialog").showModal();
@@ -1305,6 +1530,10 @@ function drawSettings() {
         `<label>Slot ${i + 1}<select data-face="${i}">${options(id)}</select></label>`,
     )
     .join("");
+  $("strip-settings").innerHTML = WEEK_STRIP_SPECS.map(
+    (s) =>
+      `<label class="chip-check"><input type="checkbox" data-strip-pref="${s.id}" ${draft.strip.includes(s.id) ? "checked" : ""}><span>${esc(s.label)}</span></label>`,
+  ).join("");
   $("glance-settings").innerHTML = draft.order
     .map(
       (id, i) =>
@@ -1322,6 +1551,17 @@ $("custom-reset").onclick = () => {
 $("custom-form").addEventListener("change", (e) => {
   if (e.target.matches("[data-face]"))
     draft.face[Number(e.target.dataset.face)] = e.target.value;
+  if (e.target.matches("[data-strip-pref]")) {
+    const id = e.target.dataset.stripPref;
+    if (e.target.checked) {
+      draft.strip = [...new Set([...draft.strip, id])];
+    } else if (draft.strip.length > 1) {
+      draft.strip = draft.strip.filter((v) => v !== id);
+    } else {
+      e.target.checked = true;
+      $("custom-message").textContent = "Keep at least one metric in the 7-day chart.";
+    }
+  }
   if (e.target.matches("[data-pin]")) {
     const id = e.target.dataset.pin;
     draft.pins = e.target.checked
@@ -1349,7 +1589,8 @@ $("custom-form").addEventListener("click", (e) => {
 });
 $("custom-form").onsubmit = (e) => {
   e.preventDefault();
-  prefs = structuredClone(draft);
+  prefs = clone(draft);
+  if (!prefs.strip.includes(stripMetric)) stripMetric = prefs.strip[0];
   try {
     localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
     $("custom-dialog").close();
@@ -1449,11 +1690,7 @@ function syncStatus(s) {
   const refreshBtn = $("refresh");
   if (refreshBtn) {
     refreshBtn.disabled = running || !!s.busy;
-    refreshBtn.textContent = running
-      ? "Syncing…"
-      : s.busy
-        ? "Busy…"
-        : "Sync";
+    refreshBtn.textContent = running ? "Syncing…" : s.busy ? "Busy…" : "Sync";
   }
   const t = overview.last_sync?.finished_at;
   const statusEl = $("syncStatus");
@@ -1480,12 +1717,17 @@ async function load() {
       data.days,
       data.activities,
       data.brief,
+      data.running_week,
+      data.fitness_age,
     ]);
     overview = data.overview;
     days = data.days;
     activities = data.activities;
     brief = data.brief || null;
     baselines = data.baselines || {};
+    runningWeek = data.running_week || null;
+    runningWeeks = data.running_weeks || [];
+    fitnessAge = data.fitness_age || null;
     hosting = data.hosting;
     lastLoaded = Date.now();
     $("error").hidden = true;

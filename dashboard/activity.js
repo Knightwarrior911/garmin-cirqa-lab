@@ -151,16 +151,17 @@ function renderHistorySummary() {
     recent.reduce((s, a) => s + (valid(a.duration_s) ? a.duration_s : 0), 0) /
       60,
   );
+  const runKm = recent
+    .filter((a) => isRun(a) && valid(a.distance_m) && a.distance_m > 0)
+    .reduce((s, a) => s + a.distance_m / 1000, 0);
+  const strengthCount = recent.filter((a) => strengthTypes.has(a.type)).length;
+  const runCount = recent.filter(isRun).length;
   const loads = recent.map((a) => a.training_load).filter(valid);
-  const hrs = recent.map((a) => a.avg_hr).filter(valid);
-  const avgHr = hrs.length
-    ? Math.round(hrs.reduce((a, b) => a + b, 0) / hrs.length)
-    : null;
   $("history-summary").innerHTML = `
     <div class="summary-tile"><span>Last 30 days</span><strong>${recent.length}<small>sessions</small></strong></div>
-    <div class="summary-tile"><span>Active time</span><strong>${num(mins)}<small>min</small></strong></div>
-    <div class="summary-tile"><span>Total Garmin load</span><strong>${loads.length ? num(loads.reduce((a, b) => a + b, 0)) : "—"}<small>${loads.length ? "load" : ""}</small></strong></div>
-    <div class="summary-tile"><span>Mean session HR</span><strong>${avgHr !== null ? num(avgHr) : "—"}<small>${avgHr !== null ? "bpm" : ""}</small></strong></div>
+    <div class="summary-tile"><span>Strength · Running</span><strong>${strengthCount} · ${runCount}<small>sessions</small></strong></div>
+    <div class="summary-tile"><span>Running volume</span><strong>${num(runKm, 1)}<small>km</small></strong></div>
+    <div class="summary-tile"><span>Active time · Load</span><strong>${num(mins)}<small>min${loads.length ? " · " + num(loads.reduce((a, b) => a + b, 0)) : ""}</small></strong></div>
   `;
 }
 function renderSportFilters() {
@@ -641,6 +642,8 @@ $("reflection-form").onsubmit = async (e) => {
       }),
     });
     renderReflection({ rpe, soreness, notes: form.notes.value.trim() });
+    const match = activities.find((a) => String(a.activity_id) === String(current.id));
+    if (match) match.feedback = { rpe, soreness, notes: form.notes.value.trim() };
     $("reflection-msg").textContent = "Saved. Reflections persist across Garmin syncs.";
   } catch (err) {
     $("reflection-msg").textContent = err.message;

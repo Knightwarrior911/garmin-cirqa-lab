@@ -191,6 +191,46 @@ def fetch_day(garmin, d):
     respiration = call("get_respiration_data")
     if isinstance(respiration, dict):
         values["respiration_avg"] = number(respiration.get("avgWakingRespirationValue"))
+    fit_age = call("get_fitnessage_data")
+    if isinstance(fit_age, dict):
+        values["fitness_age"] = number(fit_age.get("fitnessAge"), 130)
+        values["chronological_age"] = number(fit_age.get("chronologicalAge"), 130)
+        values["achievable_fitness_age"] = number(fit_age.get("achievableFitnessAge"), 130)
+        raw_components = fit_age.get("components")
+        components = []
+        if isinstance(raw_components, dict):
+            comp_labels = {
+                "rhr": ("Resting heart rate", "bpm"),
+                "vigorousDaysAvg": ("Vigorous days / week", "days/wk"),
+                "vigorousMinutesAvg": ("Vigorous minutes / week", "min/wk"),
+                "bmi": ("BMI", "kg/m²"),
+                "bodyFat": ("Body fat", "%"),
+            }
+            for ckey, cdata in raw_components.items():
+                if not isinstance(cdata, dict):
+                    continue
+                label, unit = comp_labels.get(ckey, (ckey.replace("_", " ").title(), ""))
+                val = number(cdata.get("value"))
+                target = number(cdata.get("targetValue"))
+                reduction = number(cdata.get("potentialAgeReduction"))
+                if val is not None or target is not None or reduction is not None:
+                    components.append({
+                        "key": ckey,
+                        "label": label,
+                        "value": round(val, 1) if val is not None else None,
+                        "target": round(target, 1) if target is not None else None,
+                        "unit": unit,
+                        "potential_reduction": round(reduction, 1) if reduction is not None else None,
+                        "priority": cdata.get("priority"),
+                    })
+        if values["fitness_age"] is not None or components:
+            watch["fitness_age"] = {
+                "fitness_age": values["fitness_age"],
+                "chronological_age": values["chronological_age"],
+                "achievable_fitness_age": values["achievable_fitness_age"],
+                "previous_fitness_age": number(fit_age.get("previousFitnessAge"), 130),
+                "components": components,
+            }
     readiness = call("get_training_readiness")
     if readiness is not None:
         r = choose_record(readiness, d, "primaryActivityTracker")

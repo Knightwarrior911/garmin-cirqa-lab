@@ -45,6 +45,14 @@
           </a>
         </nav>
         <div class="header-actions">
+          <button
+            id="customize-patterns"
+            class="btn-ghost"
+            aria-haspopup="dialog"
+            type="button"
+          >
+            Customize
+          </button>
           <button id="open-feedback" class="btn-ghost" type="button">
             Rate session
           </button>
@@ -57,8 +65,8 @@
           <p class="kicker" id="review-date">Review window</p>
           <h1>Patterns &amp; review</h1>
           <p class="muted">
-            Weekly rhythm, rolling period shifts, metric comparisons and
-            training load balance.
+            Weekly rhythm, running volume in km, strength &amp; running balance,
+            body age and rolling trends.
           </p>
         </div>
         <div class="segments" role="group" aria-label="Review window">
@@ -78,37 +86,27 @@
       <p id="status" class="muted" role="status">Analyzing saved readings…</p>
 
       <main id="insights-content" hidden>
-        <!-- 1. Weekly Rhythm (Promoted First!) -->
+        <!-- 1. Weekly Rhythm (Customizable Mon-Sun Patterns) -->
         <section class="section card" aria-labelledby="rhythm-heading">
           <div class="section-bar">
             <div>
               <h2 id="rhythm-heading">Weekly rhythm</h2>
               <p id="rhythm-sub" class="muted"></p>
             </div>
-            <div
-              id="rhythm-tabs"
-              class="segments"
-              role="group"
-              aria-label="Weekly rhythm metric"
-            >
-              <button type="button" data-rhythm="sleep_h" aria-pressed="true">
-                Sleep
-              </button>
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
+              <div
+                id="rhythm-tabs"
+                class="segments"
+                role="group"
+                aria-label="Weekly rhythm metric"
+              ></div>
               <button
                 type="button"
-                data-rhythm="readiness"
-                aria-pressed="false"
+                class="btn-ghost"
+                data-open-customize
+                style="font-size: 13px; padding: 6px 10px"
               >
-                Readiness
-              </button>
-              <button type="button" data-rhythm="stress" aria-pressed="false">
-                Stress
-              </button>
-              <button type="button" data-rhythm="steps" aria-pressed="false">
-                Steps
-              </button>
-              <button type="button" data-rhythm="load_avg" aria-pressed="false">
-                Load
+                Edit metrics
               </button>
             </div>
           </div>
@@ -116,37 +114,98 @@
           <div id="rhythm-chart" class="rhythm-bars"></div>
         </section>
 
-        <!-- 2. What Stands Out (Clean Editorial Findings) -->
-        <section class="section card" aria-labelledby="deck-heading">
+        <!-- 2. Running Insights & Weekly Kilometres -->
+        <section class="section card" aria-labelledby="running-heading">
           <div class="section-bar">
             <div>
-              <h2 id="deck-heading">What stands out</h2>
-              <p class="muted">
-                Signals worth acting on from your recent Garmin history.
-              </p>
+              <h2 id="running-heading">Running insights &amp; weekly km</h2>
+              <p id="running-sub" class="muted"></p>
             </div>
-            <div
-              id="card-filters"
-              class="segments"
-              role="group"
-              aria-label="Filter findings"
-            ></div>
+            <a class="text-link" href="/#metric/running-week/overview"
+              >Weekly detail →</a
+            >
           </div>
-          <div id="cards-list" class="findings-list"></div>
+          <div id="running-kpis" class="kpi-strip"></div>
+          <p id="running-efficiency" class="rhythm-takeaway" hidden></p>
+          <h3 style="margin: 18px 0 6px">Weekly distance (kilometres)</h3>
+          <p class="stamp" id="running-week-caption"></p>
+          <div id="running-weeks-chart" class="wk-bars"></div>
+          <details id="running-recent-wrap" style="margin-top: 18px">
+            <summary>Recent runs in this window</summary>
+            <div id="running-recent-table" class="table-wrap"></div>
+          </details>
         </section>
 
-        <!-- 3. Period-over-Period Comparison -->
+        <!-- 3. Strength & Running Activity Mix -->
+        <section class="section card" aria-labelledby="mix-heading">
+          <div class="section-bar">
+            <div>
+              <h2 id="mix-heading">Strength &amp; running mix</h2>
+              <p id="mix-summary-line" class="muted"></p>
+            </div>
+            <button type="button" class="btn-ghost" data-open-feedback>
+              Rate a session
+            </button>
+          </div>
+          <div id="mix-split-bar" class="mix-split-bar"></div>
+          <div id="mix-pillars" class="mix-pillars"></div>
+          <div id="mix-recovery" class="mix-recovery"></div>
+          <h3 style="margin: 22px 0 8px">8-week training cadence</h3>
+          <div id="mix-weekly-table" class="table-wrap"></div>
+        </section>
+
+        <!-- 4. What Stands Out + Body Age (Fitness Age) -->
+        <section class="section two-col-cards">
+          <div class="card" aria-labelledby="deck-heading">
+            <div class="section-bar">
+              <div>
+                <h2 id="deck-heading">What stands out</h2>
+                <p class="muted">Signals worth acting on right now.</p>
+              </div>
+              <div
+                id="card-filters"
+                class="segments"
+                role="group"
+                aria-label="Filter findings"
+              ></div>
+            </div>
+            <div id="cards-list" class="findings-list"></div>
+          </div>
+
+          <div class="card" aria-labelledby="bodyage-heading">
+            <div class="section-bar">
+              <div>
+                <h2 id="bodyage-heading">Fitness age</h2>
+                <p class="muted">Garmin body age &amp; contributing levers.</p>
+              </div>
+              <a class="text-link" href="/#metric/fitness-age/overview"
+                >History →</a
+              >
+            </div>
+            <div id="fitness-age-panel"></div>
+          </div>
+        </section>
+
+        <!-- 5. Period-over-Period Comparison -->
         <section class="section card" aria-labelledby="scorecard-heading">
           <div class="section-bar">
             <div>
               <h2 id="scorecard-heading">Period comparison</h2>
               <p id="comparison-dates" class="muted"></p>
             </div>
+            <button
+              type="button"
+              class="btn-ghost"
+              data-open-customize
+              style="font-size: 13px; padding: 6px 10px"
+            >
+              Choose metrics
+            </button>
           </div>
           <div id="scorecard-table" class="comparison-list"></div>
         </section>
 
-        <!-- 4. Compare Any Two Metrics -->
+        <!-- 6. Compare Any Two Metrics -->
         <section class="section card" aria-labelledby="explorer-heading">
           <div class="section-bar">
             <div>
@@ -176,7 +235,7 @@
           <div id="explorer-chart" class="svg-wrap"></div>
         </section>
 
-        <!-- 5. Workload, Native Load Focus & Activity Mix -->
+        <!-- 7. Daily Load, Native Load Focus & Recent Sessions -->
         <section class="section load-layout" aria-labelledby="load-heading">
           <div class="card">
             <div class="section-bar">
@@ -195,13 +254,13 @@
           <div class="card">
             <div class="section-bar">
               <div>
-                <h2>Activity mix</h2>
-                <p id="mix-summary-line" class="muted"></p>
+                <h2>All sports &amp; reflections</h2>
+                <p id="all-sports-sub" class="muted"></p>
               </div>
             </div>
             <div id="sport-mix"></div>
             <div class="recent-reflections">
-              <div class="section-bar" style="margin-top: 24px">
+              <div class="section-bar" style="margin-top: 22px">
                 <h3>Recent sessions</h3>
                 <button type="button" class="btn-ghost" data-open-feedback>
                   Log effort
@@ -218,6 +277,44 @@
         measurements · Missing days stay gaps, never zero.
       </footer>
     </div>
+
+    <!-- Customize Patterns Dialog -->
+    <dialog id="patterns-custom-dialog" aria-labelledby="pc-title">
+      <div class="dialog-head">
+        <div>
+          <p class="kicker">Patterns preferences</p>
+          <h2 id="pc-title">Customize Patterns</h2>
+        </div>
+        <button
+          type="button"
+          id="pc-close"
+          aria-label="Close patterns customization"
+        >
+          ×
+        </button>
+      </div>
+      <p class="muted">
+        Choose which metrics appear in your Weekly Rhythm tabs and Period
+        Comparison list. Stored only in this browser.
+      </p>
+      <form id="pc-form">
+        <fieldset>
+          <legend>Weekly rhythm metrics (Mon–Sun)</legend>
+          <div id="pc-rhythm-list" class="chip-grid"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Period comparison metrics</legend>
+          <div id="pc-comp-list" class="chip-grid"></div>
+        </fieldset>
+        <p id="pc-msg" class="form-msg" role="status"></p>
+        <div class="dialog-actions">
+          <button type="button" id="pc-reset" class="btn-ghost">
+            Reset defaults
+          </button>
+          <button type="submit" class="primary">Save preferences</button>
+        </div>
+      </form>
+    </dialog>
 
     <!-- Session Effort / Reflection Dialog -->
     <dialog id="feedback-dialog" aria-labelledby="feedback-title">

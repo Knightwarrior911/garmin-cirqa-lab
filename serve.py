@@ -151,9 +151,12 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({
                     "ok": True, "overview": ov,
                     "days": [store.day_to_dict(r) for r in store.get_days(conn, 90)],
-                    "activities": store.get_activities(conn, 100),
+                    "activities": store.get_activities(conn, 200),
                     "brief": extras["brief"],
                     "baselines": extras["baselines"],
+                    "running_week": extras["running_week"],
+                    "running_weeks": extras["running_weeks"],
+                    "fitness_age": extras["fitness_age"],
                     "sync": sync_status(), "hosting": "local",
                 })
             elif parsed.path == "/api/insights":
