@@ -53,6 +53,7 @@ let rhythmKey = "sleep_h";
 let metricA = "sleep_h";
 let metricB = "readiness";
 let payload = null;
+let terrainCtrl = null;
 
 async function api(url, options) {
   const res = await fetch(url, options);
@@ -270,11 +271,11 @@ function renderExplorer() {
   let grid = "";
   [0, 0.5, 1].forEach((f) => {
     const y = B - f * (B - T);
-    grid += `<path d="M${L} ${y.toFixed(1)}H${R}" stroke="rgba(255,255,255,0.07)"/>`;
+    grid += `<path d="M${L} ${y.toFixed(1)}H${R}" stroke="rgba(15,23,42,0.08)"/>`;
     if (valsA.length)
-      grid += `<text x="${L - 8}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="#a6ff1a">${num(loA + f * (hiA - loA), 1)}</text>`;
+      grid += `<text x="${L - 8}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="#059669" font-weight="600">${num(loA + f * (hiA - loA), 1)}</text>`;
     if (valsB.length)
-      grid += `<text x="${R + 8}" y="${(y + 3.5).toFixed(1)}" text-anchor="start" fill="#5be0ff">${num(loB + f * (hiB - loB), 1)}</text>`;
+      grid += `<text x="${R + 8}" y="${(y + 3.5).toFixed(1)}" text-anchor="start" fill="#0284c7" font-weight="600">${num(loB + f * (hiB - loB), 1)}</text>`;
   });
 
   const tickCount = Math.min(6, series.length);
@@ -288,11 +289,11 @@ function renderExplorer() {
 
   $("explorer-chart").innerHTML = `<svg id="explorer-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(specA.label)} compared with ${esc(specB.label)}">
     ${grid}
-    <g style="color:#a6ff1a"><path d="${pathA.d}" fill="none" stroke="#a6ff1a" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>${pathA.dots}</g>
-    <g style="color:#5be0ff"><path d="${pathB.d}" fill="none" stroke="#5be0ff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 0"/>${pathB.dots}</g>
-    <line id="exp-line" x1="0" y1="${T}" x2="0" y2="${B}" stroke="rgba(255,255,255,0.35)" stroke-dasharray="3 3" visibility="hidden"/>
-    <circle id="exp-dot-a" cx="0" cy="0" r="5" fill="#a6ff1a" stroke="#07090e" stroke-width="2" visibility="hidden"/>
-    <circle id="exp-dot-b" cx="0" cy="0" r="5" fill="#5be0ff" stroke="#07090e" stroke-width="2" visibility="hidden"/>
+    <g style="color:#059669"><path d="${pathA.d}" fill="none" stroke="#059669" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>${pathA.dots}</g>
+    <g style="color:#0284c7"><path d="${pathB.d}" fill="none" stroke="#0284c7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>${pathB.dots}</g>
+    <line id="exp-line" x1="0" y1="${T}" x2="0" y2="${B}" stroke="rgba(15,23,42,0.35)" stroke-dasharray="3 3" visibility="hidden"/>
+    <circle id="exp-dot-a" cx="0" cy="0" r="5.5" fill="#059669" stroke="#ffffff" stroke-width="2" visibility="hidden"/>
+    <circle id="exp-dot-b" cx="0" cy="0" r="5.5" fill="#0284c7" stroke="#ffffff" stroke-width="2" visibility="hidden"/>
     ${xTicks}
   </svg>`;
 
@@ -330,7 +331,7 @@ function renderExplorer() {
       dB.setAttribute("visibility", "visible");
     } else dB.setAttribute("visibility", "hidden");
 
-    readout.innerHTML = `<span>${esc(dateLabel(row.date))}</span><span style="color:#a6ff1a">${esc(specA.label)}: ${numeric(vA) ? esc(specA.fmt(vA)) : "—"}</span><span style="color:#5be0ff">${esc(specB.label)}: ${numeric(vB) ? esc(specB.fmt(vB)) : "—"}</span>`;
+    readout.innerHTML = `<span>${esc(dateLabel(row.date))}</span><span style="color:#059669">${esc(specA.label)}: ${numeric(vA) ? esc(specA.fmt(vA)) : "—"}</span><span style="color:#0284c7">${esc(specB.label)}: ${numeric(vB) ? esc(specB.fmt(vB)) : "—"}</span>`;
   };
   svg.addEventListener("pointermove", (e) => inspect(e.clientX));
   svg.addEventListener("pointerdown", (e) => inspect(e.clientX));
@@ -428,7 +429,7 @@ function renderLoadAndMix() {
     daily.forEach((d, i) => {
       if (numeric(d.load)) {
         const y = YL(d.load);
-        bars += `<rect x="${(X(i) - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(2, B - y).toFixed(1)}" rx="2.5" fill="rgba(91,224,255,0.68)"/>`;
+        bars += `<rect x="${(X(i) - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(2, B - y).toFixed(1)}" rx="3" fill="rgba(2,132,199,0.58)"/>`;
       }
       if (numeric(d.acute_load)) {
         acutePath += `${prev ? "L" : "M"}${X(i).toFixed(1)} ${YA(d.acute_load).toFixed(1)}`;
@@ -448,15 +449,15 @@ function renderLoadAndMix() {
       .join("");
 
     $("load-chart").innerHTML = `<svg id="load-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily exercise load and acute load trend">
-      <path d="M${L} ${T}H${R}M${L} ${(T + B) / 2}H${R}M${L} ${B}H${R}" stroke="rgba(255,255,255,0.07)"/>
+      <path d="M${L} ${T}H${R}M${L} ${(T + B) / 2}H${R}M${L} ${B}H${R}" stroke="rgba(15,23,42,0.08)"/>
       <text x="${L - 6}" y="${T + 4}" text-anchor="end">${num(maxLoad)}</text>
       <text x="${L - 6}" y="${B + 4}" text-anchor="end">0</text>
       ${bars}
-      ${acutePath ? `<path d="${acutePath}" fill="none" stroke="#a6ff1a" stroke-width="2.2" stroke-linecap="round"/>` : ""}
-      <line id="load-cross" x1="0" y1="${T}" x2="0" y2="${B}" stroke="rgba(255,255,255,0.35)" stroke-dasharray="3 3" visibility="hidden"/>
+      ${acutePath ? `<path d="${acutePath}" fill="none" stroke="#059669" stroke-width="2.4" stroke-linecap="round"/>` : ""}
+      <line id="load-cross" x1="0" y1="${T}" x2="0" y2="${B}" stroke="rgba(15,23,42,0.35)" stroke-dasharray="3 3" visibility="hidden"/>
       ${ticks}
     </svg>
-    <p class="stamp" style="margin-top:4px"><span style="color:#5be0ff">■</span> Daily exercise load · <span style="color:#a6ff1a">—</span> Garmin acute load</p>`;
+    <p class="stamp" style="margin-top:4px"><span style="color:#0284c7">■</span> Daily exercise load · <span style="color:#059669">—</span> Garmin acute load</p>`;
 
     const lsvg = $("load-svg");
     const lread = $("load-readout");
@@ -482,7 +483,7 @@ function renderLoadAndMix() {
   // Native Load Focus target bands
   const lf = act.load_focus;
   if (lf?.bands?.length) {
-    const colors = ["#5be0ff", "#ffb84d", "#c084fc"];
+    const colors = ["#0284c7", "#d97706", "#7c3aed"];
     $("load-focus-box").innerHTML = `<p class="eyebrow">GARMIN 4-WEEK LOAD FOCUS · ${esc(dateLabel(lf.date))}</p>${lf.bands
       .map((b, i) => {
         const cap = Math.max(1, b.value || 0, b.max || 0) * 1.2;
@@ -588,6 +589,23 @@ function populateFeedbackFields() {
   form.notes.value = fb.notes || "";
 }
 
+function renderTerrain() {
+  const stage = $("terrain-3d-stage");
+  if (!stage || !window.Cirqa3D || !payload?.series?.length) return;
+  terrainCtrl = window.Cirqa3D.mountInsightsTerrain(
+    stage,
+    payload.series,
+    (info) => {
+      const el = $("terrain-readout");
+      if (el && info) {
+        el.textContent = `${dateLabel(info.date)} · ${info.metric}: ${info.formatted}`;
+      }
+    },
+  );
+}
+
+window.addEventListener("cirqa3d-ready", () => renderTerrain());
+
 async function load() {
   $("error").hidden = true;
   $("status").textContent = `Loading ${period}-day insights…`;
@@ -600,6 +618,7 @@ async function load() {
     $("insights-content").hidden = false;
     $("review-date").textContent = `REVIEW WINDOW · AS OF ${dateLabel(payload.today).toUpperCase()}`;
     renderCards();
+    renderTerrain();
     renderScorecard();
     renderExplorer();
     renderRhythm();
@@ -612,6 +631,14 @@ async function load() {
 }
 
 document.addEventListener("click", (e) => {
+  const camBtn = e.target.closest("[data-cam]");
+  if (camBtn) {
+    document.querySelectorAll("[data-cam]").forEach((b) => {
+      b.setAttribute("aria-pressed", String(b === camBtn));
+    });
+    terrainCtrl?.setView(camBtn.dataset.cam);
+    return;
+  }
   const pBtn = e.target.closest("[data-period]");
   if (pBtn) {
     period = Number(pBtn.dataset.period);

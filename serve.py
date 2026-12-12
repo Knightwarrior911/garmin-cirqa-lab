@@ -29,6 +29,8 @@ STATIC_FILES = {
     "/insights.js": ("insights.js", "text/javascript"),
     "/insights.css": ("insights.css", "text/css"),
     "/theme.css": ("theme.css", "text/css"),
+    "/three.module.min.js": ("three.module.min.js", "text/javascript"),
+    "/viz3d.js": ("viz3d.js", "text/javascript"),
     "/activity": ("activity.html", "text/html"),
     "/activities": ("activity.html", "text/html"),
     "/activity.js": ("activity.js", "text/javascript"),

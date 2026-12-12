@@ -1,4 +1,4 @@
-/* Overview & Metric Deep-Dive styles layered on top of theme.css */
+/* Light-mode Overview & Metric Deep-Dive styles layered on theme.css */
 
 h1,
 h2,
@@ -11,107 +11,129 @@ h1 {
   font-size: 32px;
   letter-spacing: -0.035em;
   line-height: 1.1;
+  color: var(--ink);
 }
 
 h2 {
   font-size: 19px;
   letter-spacing: -0.02em;
   line-height: 1.25;
+  color: var(--ink);
 }
 
 h3 {
   font-size: 15px;
   letter-spacing: -0.01em;
+  color: var(--ink);
 }
 
-/* Top Hero Bento: Today Watch Face + Action Brief */
+/* Top Hero Bento: Today 3D Watch Stage + Action Brief */
 .hero-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.96fr);
   gap: 20px;
   align-items: stretch;
-  margin-bottom: 28px;
+  margin-bottom: 30px;
 }
 
 .watch-face {
   position: relative;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   padding: 24px;
-  background:
-    radial-gradient(420px 220px at 85% 0%, rgba(166, 255, 26, 0.08), transparent 65%),
-    linear-gradient(180deg, #111722 0%, #0b0f17 100%);
+  background: var(--surface);
   box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  gap: 16px;
 }
 
 .today-face-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 18px;
+  gap: 14px;
 }
 
 .today-face-head h1 {
-  font-size: 40px;
+  font-size: 36px;
   margin: 0;
   letter-spacing: -0.04em;
 }
 
 .today-subdate {
-  font-size: 12px;
+  font-size: 12.5px;
   color: var(--muted);
-  margin-top: 5px;
+  margin: 4px 0 0;
 }
 
-/* Compact Hero Readiness Ring on Watch Face */
-.hero-ring {
-  position: relative;
-  width: 82px;
-  height: 82px;
-  flex-shrink: 0;
+/* 3D Vitality Rings Showcase */
+.hero-3d-wrap {
   display: grid;
-  place-items: center;
-  border-radius: 50%;
-  transition: transform 0.16s ease;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 14px;
+  align-items: center;
 }
 
-.hero-ring:hover {
-  transform: scale(1.04);
-}
-
-.hero-ring svg {
-  position: absolute;
-  inset: 0;
+.hero-3d-stage {
+  height: 224px;
   width: 100%;
-  height: 100%;
 }
 
-.hero-ring-val {
-  text-align: center;
-  line-height: 1;
+.rings-legend {
+  display: grid;
+  gap: 8px;
 }
 
-.hero-ring-val strong {
-  display: block;
-  font-size: 24px;
-  font-weight: 800;
-  letter-spacing: -0.04em;
+.ring-leg-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 13px;
+  border-radius: 13px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+
+.ring-leg-item:hover {
+  background: #ffffff;
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+.ring-leg-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.ring-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.ring-leg-left span {
+  font-size: 12px;
+  font-weight: 620;
+  color: var(--ink-soft);
+}
+
+.ring-leg-item strong {
+  font-size: 15px;
+  font-weight: 760;
   font-variant-numeric: tabular-nums;
-  color: var(--accent);
+  color: var(--ink);
 }
 
-.hero-ring-val span {
-  display: block;
-  font-size: 8.5px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+.ring-leg-item small {
+  font-size: 10.5px;
   color: var(--muted);
-  margin-top: 3px;
+  font-weight: 500;
 }
 
 /* 2x2 Face Complications */
@@ -123,19 +145,20 @@ h3 {
 
 .complication {
   min-width: 0;
-  padding: 14px;
+  padding: 13px 14px;
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--surface-2);
   border: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  transition: background 0.15s ease, border-color 0.15s ease, transform 0.14s ease;
+  gap: 5px;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.14s ease, box-shadow 0.15s ease;
 }
 
 .complication:hover {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.18);
+  background: #ffffff;
+  border-color: var(--border-strong);
+  box-shadow: 0 6px 18px -6px rgba(15, 23, 42, 0.1);
   transform: translateY(-1px);
 }
 
@@ -152,7 +175,7 @@ h3 {
 
 .complication .label {
   font-size: 10.5px;
-  font-weight: 680;
+  font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--muted);
@@ -170,18 +193,19 @@ h3 {
 }
 
 .comp-value {
-  font-size: 26px;
+  font-size: 24px;
   line-height: 1.1;
   font-weight: 760;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
-  color: var(--accent);
+  color: var(--ink);
 }
 
 .comp-value.text-value {
   font-size: 15px;
   letter-spacing: -0.01em;
   line-height: 1.3;
+  color: var(--accent);
 }
 
 .comp-value small {
@@ -195,7 +219,7 @@ h3 {
 .comp-meter {
   height: 4px;
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(15, 23, 42, 0.07);
   overflow: hidden;
   margin-top: 2px;
 }
@@ -220,35 +244,33 @@ h3 {
   align-items: center;
   font-size: 10.5px;
   font-weight: 680;
-  padding: 2px 7px;
+  padding: 2px 8px;
   border-radius: 999px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 .delta-chip.positive {
-  background: rgba(166, 255, 26, 0.13);
-  color: var(--lime);
+  background: #ecfdf5;
+  color: #047857;
 }
 
 .delta-chip.caution {
-  background: rgba(255, 184, 77, 0.15);
-  color: var(--amber);
+  background: #fffbeb;
+  color: #b45309;
 }
 
 .delta-chip.neutral {
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--muted);
+  background: #f1f5f9;
+  color: #475569;
 }
 
 /* Action Brief Panel (Right Hero Card) */
 .brief-card {
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   padding: 24px;
-  background:
-    radial-gradient(380px 200px at 0% 0%, rgba(91, 224, 255, 0.08), transparent 65%),
-    var(--surface);
+  background: var(--surface);
   box-shadow: var(--shadow-card);
   display: flex;
   flex-direction: column;
@@ -264,11 +286,12 @@ h3 {
 }
 
 .brief-headline {
-  font-size: 21px;
-  font-weight: 740;
+  font-size: 22px;
+  font-weight: 760;
   letter-spacing: -0.025em;
-  line-height: 1.25;
+  line-height: 1.24;
   margin: 0;
+  color: var(--ink);
 }
 
 .brief-summary {
@@ -286,44 +309,47 @@ h3 {
 
 .action-list {
   display: grid;
-  gap: 9px;
+  gap: 10px;
 }
 
 .action-item {
   display: grid;
-  grid-template-columns: 8px minmax(0, 1fr) auto;
+  grid-template-columns: 9px minmax(0, 1fr) auto;
   gap: 12px;
   align-items: start;
-  padding: 12px 14px;
-  border-radius: 13px;
-  background: rgba(255, 255, 255, 0.03);
+  padding: 13px 15px;
+  border-radius: 14px;
+  background: var(--surface-2);
   border: 1px solid var(--border);
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .action-item:hover {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.18);
+  background: #ffffff;
+  border-color: var(--border-strong);
+  box-shadow: 0 6px 16px -6px rgba(15, 23, 42, 0.08);
 }
 
 .action-dot {
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
-  margin-top: 6px;
+  margin-top: 5px;
 }
 
 .action-dot.action {
   background: var(--coral);
-  box-shadow: 0 0 8px rgba(255, 107, 122, 0.6);
+  box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.16);
 }
 
 .action-dot.watch {
   background: var(--amber);
+  box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.16);
 }
 
 .action-dot.positive {
-  background: var(--lime);
+  background: var(--emerald);
+  box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.16);
 }
 
 .action-item strong {
@@ -338,7 +364,7 @@ h3 {
   margin: 4px 0 0;
   font-size: 12px;
   color: var(--muted);
-  line-height: 1.48;
+  line-height: 1.5;
 }
 
 .action-meta {
@@ -350,7 +376,7 @@ h3 {
 
 .action-arrow {
   color: var(--muted);
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .brief-footer {
@@ -359,7 +385,7 @@ h3 {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding-top: 12px;
+  padding-top: 14px;
   border-top: 1px solid var(--border);
   flex-wrap: wrap;
 }
@@ -376,20 +402,20 @@ h3 {
   font-size: 12px;
   font-weight: 620;
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--surface-2);
   color: var(--ink-soft);
   transition: background 0.15s ease, color 0.15s ease;
 }
 
 .report-pills a:hover {
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--surface-3);
   color: var(--ink);
 }
 
 .insights-cta {
   font-size: 12.5px;
   font-weight: 700;
-  color: var(--lime);
+  color: var(--emerald);
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -423,7 +449,7 @@ h3 {
 .glances-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
 }
 
 .glance {
@@ -431,18 +457,18 @@ h3 {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 16px 18px;
+  padding: 18px 20px;
   border-radius: var(--radius-md);
   background: var(--surface);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-card);
-  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+  transition: border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
   min-width: 0;
 }
 
 .glance:hover {
-  background: var(--surface-2);
-  border-color: rgba(255, 255, 255, 0.18);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-hover);
   transform: translateY(-2px);
 }
 
@@ -472,7 +498,7 @@ h3 {
   height: 20px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.8;
+  stroke-width: 1.9;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
@@ -496,7 +522,7 @@ h3 {
 .glance-value {
   font-size: 28px;
   line-height: 1.05;
-  font-weight: 760;
+  font-weight: 780;
   color: var(--ink);
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
@@ -518,7 +544,7 @@ h3 {
 }
 
 .spark-wrap {
-  width: 84px;
+  width: 86px;
   height: 30px;
   flex-shrink: 0;
 }
@@ -535,8 +561,8 @@ h3 {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  padding-top: 9px;
+  border-top: 1px solid var(--border);
   font-size: 11px;
   color: var(--muted);
 }
@@ -566,10 +592,11 @@ h3 {
   display: grid;
   place-items: center;
   border-radius: 11px;
-  background: var(--surface-2);
+  background: var(--surface);
   border: 1px solid var(--border-strong);
   font-size: 20px;
   line-height: 1;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
 }
 
 .back:hover {
@@ -580,7 +607,7 @@ h3 {
   display: inline-flex;
   gap: 4px;
   padding: 4px;
-  background: var(--surface);
+  background: var(--surface-3);
   border: 1px solid var(--border);
   border-radius: 12px;
   margin-bottom: 22px;
@@ -593,11 +620,13 @@ h3 {
   border-radius: 9px;
   padding: 8px 18px;
   font-size: 13px;
+  box-shadow: none;
 }
 
 .detail-nav button[aria-pressed="true"] {
-  background: var(--surface-3);
+  background: #ffffff;
   color: var(--ink);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
 }
 
 .context-banner {
@@ -609,19 +638,21 @@ h3 {
   padding: 16px 20px;
   border-radius: var(--radius-md);
   background: var(--surface);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
   margin-bottom: 20px;
 }
 
 .context-banner-stats {
   display: flex;
-  gap: 20px;
+  gap: 24px;
   flex-wrap: wrap;
 }
 
 .context-stat span {
   display: block;
   font-size: 10px;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.09em;
   color: var(--muted);
@@ -635,91 +666,74 @@ h3 {
 
 .detail-grid {
   display: grid;
-  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
   gap: 22px;
   align-items: start;
 }
 
 .instrument {
   text-align: center;
-  padding: 26px 22px;
+  padding: 24px 22px;
   border-radius: var(--radius-lg);
   background: var(--surface);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-card);
 }
 
-.instrument .metric-big {
-  font-size: 74px;
-  line-height: 1.05;
-  font-weight: 780;
-  letter-spacing: -0.05em;
-  font-variant-numeric: tabular-nums;
-  color: var(--accent);
-}
-
-.instrument .metric-big.text-value {
-  font-size: 30px;
-  letter-spacing: -0.02em;
-  line-height: 1.3;
-}
-
-.instrument .metric-big small {
-  font-size: 16px;
-  letter-spacing: 0;
-  font-weight: 500;
-  color: var(--muted);
-}
-
-.instrument .classification {
-  font-size: 17px;
-  color: var(--accent);
-  margin: 12px 0 6px;
-  font-weight: 650;
-}
-
-.dial {
+.dial-3d-shell {
   position: relative;
-  width: 235px;
+  width: 240px;
+  height: 240px;
   max-width: 100%;
-  margin: 0 auto 8px;
-  aspect-ratio: 1;
+  margin: 0 auto 10px;
 }
 
-.dial svg {
-  width: 100%;
-  height: 100%;
-  position: absolute;
-  inset: 0;
-}
-
-.dial .dial-center {
+.dial-3d-overlay {
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 36px;
+  pointer-events: none;
 }
 
-.dial .metric-big {
-  font-size: 68px;
+.instrument .metric-big {
+  font-size: 62px;
+  line-height: 1.04;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
 }
 
-.dial .dial-unit {
-  font-size: 10.5px;
+.instrument .metric-big.text-value {
+  font-size: 28px;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  color: var(--accent);
+}
+
+.instrument .metric-big small {
+  font-size: 15px;
+  letter-spacing: 0;
+  font-weight: 500;
   color: var(--muted);
-  margin-top: 6px;
-  letter-spacing: 0.08em;
 }
 
-.dial-label {
+.instrument .classification {
+  font-size: 16px;
+  color: var(--accent);
+  margin: 10px 0 6px;
+  font-weight: 700;
+}
+
+.dial-unit {
   font-size: 10px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-weight: 700;
   color: var(--muted);
-  margin-bottom: 6px;
+  margin-top: 4px;
+  letter-spacing: 0.1em;
 }
 
 .detail-copy {
@@ -757,7 +771,7 @@ h3 {
 
 .factor-head strong {
   color: var(--accent);
-  font-weight: 650;
+  font-weight: 680;
   text-align: right;
 }
 
@@ -769,10 +783,10 @@ h3 {
 }
 
 .factor-rail {
-  height: 6px;
+  height: 7px;
   border-radius: 99px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--surface-3);
   margin-top: 8px;
 }
 
@@ -794,12 +808,14 @@ h3 {
   padding: 16px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 15px;
+  box-shadow: var(--shadow-card);
 }
 
 .stat span {
   display: block;
   font-size: 10.5px;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--muted);
@@ -808,8 +824,9 @@ h3 {
 
 .stat strong {
   font-size: 22px;
-  font-weight: 720;
+  font-weight: 760;
   font-variant-numeric: tabular-nums;
+  color: var(--ink);
 }
 
 .stat small {
@@ -821,7 +838,7 @@ h3 {
 .metric-links {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
+  gap: 9px;
   margin-top: 16px;
 }
 
@@ -830,10 +847,11 @@ h3 {
   justify-content: space-between;
   align-items: center;
   gap: 10px;
-  padding: 13px 15px;
-  border-radius: 12px;
+  padding: 13px 16px;
+  border-radius: 13px;
   background: var(--surface);
   border: 1px solid var(--border);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
   font-size: 13px;
   transition: background 0.14s ease, border-color 0.14s ease;
 }
@@ -874,13 +892,13 @@ h3 {
 
 .chart-readout {
   font-size: 12px;
-  font-weight: 650;
-  color: var(--cyan);
+  font-weight: 660;
+  color: #0369a1;
   font-variant-numeric: tabular-nums;
-  padding: 4px 10px;
-  border-radius: 8px;
-  background: rgba(91, 224, 255, 0.09);
-  border: 1px solid rgba(91, 224, 255, 0.22);
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
   min-height: 26px;
   display: inline-flex;
   align-items: center;
@@ -900,12 +918,6 @@ h3 {
   font-variant-numeric: tabular-nums;
 }
 
-.chart .data-label {
-  fill: var(--ink);
-  font-size: 10px;
-  font-weight: 650;
-}
-
 .chart summary {
   font-size: 12px;
   color: var(--muted);
@@ -920,7 +932,7 @@ h3 {
   display: inline-flex;
   gap: 4px;
   padding: 4px;
-  background: var(--surface);
+  background: var(--surface-3);
   border: 1px solid var(--border);
   border-radius: 12px;
   margin-bottom: 8px;
@@ -933,26 +945,28 @@ h3 {
   font-size: 12px;
   padding: 7px 14px;
   border-radius: 8px;
+  box-shadow: none;
 }
 
 .ranges button[aria-pressed="true"] {
-  background: var(--lime);
-  color: #07090e;
-  font-weight: 720;
+  background: var(--ink);
+  color: #ffffff;
+  font-weight: 680;
 }
 
 /* Baseline Band (HRV) */
 .baseline {
-  margin-top: 18px;
+  margin-top: 16px;
   padding: 16px;
-  border-radius: 14px;
+  border-radius: 15px;
   background: var(--surface);
   border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
 }
 
 .baseline-rail {
   height: 14px;
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--surface-3);
   position: relative;
   border-radius: 99px;
   margin: 14px 4px;
@@ -962,18 +976,18 @@ h3 {
   position: absolute;
   height: 100%;
   border-radius: 99px;
-  background: linear-gradient(90deg, rgba(166, 255, 26, 0.55), rgba(166, 255, 26, 0.85));
+  background: linear-gradient(90deg, #34d399, #059669);
 }
 
 .baseline-rail i {
   position: absolute;
   top: -5px;
-  width: 5px;
+  width: 6px;
   height: 24px;
-  background: #ffffff;
+  background: var(--ink);
   transform: translateX(-50%);
   border-radius: 4px;
-  box-shadow: 0 0 0 2px #07090e;
+  box-shadow: 0 0 0 2px #ffffff;
 }
 
 /* Morning / Evening Summary Reports */
@@ -1002,24 +1016,24 @@ h3 {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  transition: background 0.14s ease, border-color 0.14s ease;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
 .report-card:hover {
-  background: var(--surface-2);
   border-color: var(--border-strong);
+  box-shadow: var(--shadow-hover);
 }
 
 .report-card .report-number {
   font-size: 10.5px;
-  font-weight: 700;
+  font-weight: 720;
   letter-spacing: 0.12em;
   color: var(--accent);
 }
 
 .report-card .report-value {
   font-size: 32px;
-  font-weight: 760;
+  font-weight: 780;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
@@ -1043,15 +1057,16 @@ h3 {
   margin-top: 28px;
   padding: 18px 20px;
   border-radius: var(--radius-md);
-  background: rgba(14, 19, 27, 0.7);
+  background: var(--surface);
   border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
 }
 
 .advanced summary {
   cursor: pointer;
   font-size: 13px;
-  font-weight: 650;
-  color: var(--ink-soft);
+  font-weight: 660;
+  color: var(--ink);
 }
 
 .advanced p {
@@ -1067,8 +1082,8 @@ h3 {
   grid-template-columns: 1fr auto;
   gap: 12px;
   padding: 14px 16px;
-  border-radius: 12px;
-  background: var(--surface);
+  border-radius: 13px;
+  background: var(--surface-2);
   border: 1px solid var(--border);
   margin-top: 8px;
   font-size: 13px;
@@ -1076,7 +1091,7 @@ h3 {
 }
 
 .activity-row:hover {
-  background: var(--surface-2);
+  background: var(--surface-3);
 }
 
 .activity-row span {
@@ -1087,7 +1102,7 @@ h3 {
 }
 
 .activity-row b {
-  font-weight: 680;
+  font-weight: 700;
   color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
@@ -1138,7 +1153,7 @@ legend {
 }
 
 .setting-row input {
-  accent-color: var(--lime);
+  accent-color: var(--emerald);
   width: 17px;
   height: 17px;
   flex: none;
@@ -1175,7 +1190,7 @@ legend {
   min-width: 150px;
 }
 
-@media (max-width: 960px) {
+@media (max-width: 980px) {
   .hero-grid {
     grid-template-columns: 1fr;
   }
@@ -1189,11 +1204,16 @@ legend {
   }
 }
 
-@media (max-width: 600px) {
-  .glances-grid {
+@media (max-width: 620px) {
+  .hero-3d-wrap {
     grid-template-columns: 1fr;
   }
 
+  .hero-3d-stage {
+    height: 210px;
+  }
+
+  .glances-grid,
   .metric-links,
   .report-grid,
   .face-fields {
@@ -1201,7 +1221,7 @@ legend {
   }
 
   .today-face-head h1 {
-    font-size: 32px;
+    font-size: 30px;
   }
 
   .watch-face,
@@ -1210,10 +1230,6 @@ legend {
   }
 
   .comp-value {
-    font-size: 22px;
-  }
-
-  .instrument .metric-big {
-    font-size: 62px;
+    font-size: 21px;
   }
 }

@@ -7,7 +7,7 @@
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
     <title>CIRQA · Insights &amp; Review</title>
-    <meta name="theme-color" content="#07090e" />
+    <meta name="theme-color" content="#f4f6f9" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="CIRQA" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="/theme.css" />
     <link rel="stylesheet" href="/insights.css" />
     <script src="/pwa.js" defer></script>
+    <script type="module" src="/viz3d.js"></script>
     <script src="/insights.js" defer></script>
   </head>
   <body>
@@ -101,6 +102,48 @@
             ></div>
           </div>
           <div id="cards-grid" class="cards-grid"></div>
+        </section>
+
+        <!-- 1.5. Interactive 3D Biometric Terrain (Three.js) -->
+        <section class="section card" aria-labelledby="terrain-heading">
+          <div class="section-bar">
+            <div>
+              <p class="eyebrow">3D BIOMETRIC STUDIO</p>
+              <h2 id="terrain-heading">Readiness, Sleep &amp; Load in 3D</h2>
+              <p class="stamp">
+                Drag to orbit · Hover or tap any pillar to inspect exact daily
+                measurements. Gaps stay empty.
+              </p>
+            </div>
+            <div class="terrain-tools">
+              <div id="terrain-readout" class="explorer-readout">
+                Hover or tap a 3D pillar
+              </div>
+              <div class="segments" role="group" aria-label="3D camera view">
+                <button type="button" data-cam="iso" aria-pressed="true">
+                  Isometric
+                </button>
+                <button type="button" data-cam="front" aria-pressed="false">
+                  Front
+                </button>
+                <button type="button" data-cam="top" aria-pressed="false">
+                  Top
+                </button>
+              </div>
+            </div>
+          </div>
+          <div
+            id="terrain-3d-stage"
+            class="stage-3d terrain-stage"
+            aria-label="Interactive Three.js 3D bar chart of Readiness, Sleep and Exercise Load"
+          >
+            <span class="stage-hint">Drag to orbit · Tap pillar</span>
+          </div>
+          <div class="terrain-legend">
+            <span><i style="background: #059669"></i>Front: Readiness (/100)</span>
+            <span><i style="background: #6366f1"></i>Middle: Sleep duration</span>
+            <span><i style="background: #0284c7"></i>Back: Daily Exercise Load</span>
+          </div>
         </section>
 
         <!-- 2. Period-over-Period Scorecard -->

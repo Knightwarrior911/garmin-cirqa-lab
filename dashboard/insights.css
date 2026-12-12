@@ -1,4 +1,4 @@
-/* Insights & Review workspace styles layered on theme.css */
+/* Light-mode Insights & Review workspace styles layered on theme.css */
 
 h1,
 h2,
@@ -12,17 +12,20 @@ h1 {
   letter-spacing: -0.035em;
   line-height: 1.1;
   margin-bottom: 6px;
+  color: var(--ink);
 }
 
 h2 {
   font-size: 19px;
   letter-spacing: -0.02em;
   margin-bottom: 4px;
+  color: var(--ink);
 }
 
 h3 {
   font-size: 14.5px;
   margin: 0;
+  color: var(--ink);
 }
 
 .insights-head {
@@ -67,24 +70,18 @@ h3 {
 }
 
 .insight-card.priority-action {
-  border-color: rgba(255, 107, 122, 0.34);
-  background:
-    radial-gradient(280px 140px at 0% 0%, rgba(255, 107, 122, 0.08), transparent 70%),
-    var(--surface);
+  border-color: #fecdd3;
+  background: linear-gradient(180deg, #fff8f9 0%, #ffffff 38%);
 }
 
 .insight-card.priority-watch {
-  border-color: rgba(255, 184, 77, 0.28);
-  background:
-    radial-gradient(280px 140px at 0% 0%, rgba(255, 184, 77, 0.07), transparent 70%),
-    var(--surface);
+  border-color: #fde68a;
+  background: linear-gradient(180deg, #fffdf4 0%, #ffffff 38%);
 }
 
 .insight-card.priority-positive {
-  border-color: rgba(166, 255, 26, 0.26);
-  background:
-    radial-gradient(280px 140px at 0% 0%, rgba(166, 255, 26, 0.07), transparent 70%),
-    var(--surface);
+  border-color: #a7f3d0;
+  background: linear-gradient(180deg, #f4fdf9 0%, #ffffff 38%);
 }
 
 .insight-top {
@@ -96,7 +93,7 @@ h3 {
 
 .insight-cat {
   font-size: 10px;
-  font-weight: 720;
+  font-weight: 740;
   text-transform: uppercase;
   letter-spacing: 0.12em;
   color: var(--muted);
@@ -117,9 +114,9 @@ h3 {
 
 .insight-action-box {
   margin-top: auto;
-  padding: 11px 13px;
-  border-radius: 11px;
-  background: rgba(255, 255, 255, 0.035);
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
   border: 1px solid var(--border);
   font-size: 12.5px;
   line-height: 1.5;
@@ -129,6 +126,7 @@ h3 {
 .insight-action-box strong {
   display: block;
   font-size: 10px;
+  font-weight: 740;
   text-transform: uppercase;
   letter-spacing: 0.1em;
   color: var(--cyan);
@@ -137,8 +135,8 @@ h3 {
 
 .insight-link {
   font-size: 12px;
-  font-weight: 660;
-  color: var(--lime);
+  font-weight: 700;
+  color: var(--emerald);
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -150,6 +148,42 @@ h3 {
   text-underline-offset: 4px;
 }
 
+/* 3D Biometric Terrain Studio */
+.terrain-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.terrain-stage {
+  height: 310px;
+  width: 100%;
+}
+
+.terrain-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 12px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.terrain-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 600;
+}
+
+.terrain-legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
 /* Period Scorecard */
 .scorecard-grid {
   display: grid;
@@ -158,7 +192,7 @@ h3 {
 }
 
 .score-tile {
-  padding: 16px 17px;
+  padding: 17px 18px;
   border-radius: var(--radius-md);
   background: var(--surface);
   border: 1px solid var(--border);
@@ -166,12 +200,13 @@ h3 {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  transition: background 0.14s ease, border-color 0.14s ease;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease, transform 0.12s ease;
 }
 
 .score-tile:hover {
-  background: var(--surface-2);
   border-color: var(--border-strong);
+  box-shadow: var(--shadow-hover);
+  transform: translateY(-1px);
 }
 
 .score-top {
@@ -183,16 +218,17 @@ h3 {
 
 .score-label {
   font-size: 11.5px;
-  font-weight: 650;
+  font-weight: 660;
   color: var(--muted);
 }
 
 .score-val {
   font-size: 26px;
-  font-weight: 760;
+  font-weight: 780;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
+  color: var(--ink);
 }
 
 .score-val small {
@@ -204,7 +240,7 @@ h3 {
 
 .score-bars {
   display: grid;
-  gap: 4px;
+  gap: 5px;
   margin: 2px 0;
 }
 
@@ -218,9 +254,9 @@ h3 {
 }
 
 .score-bar-track {
-  height: 5px;
+  height: 6px;
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--surface-3);
   overflow: hidden;
 }
 
@@ -231,11 +267,11 @@ h3 {
 }
 
 .score-bar-cur {
-  background: var(--lime);
+  background: var(--emerald);
 }
 
 .score-bar-prev {
-  background: rgba(255, 255, 255, 0.28);
+  background: #cbd5e1;
 }
 
 .score-foot {
@@ -256,19 +292,20 @@ h3 {
 }
 
 .preset-btn {
-  padding: 6px 12px;
+  padding: 6px 13px;
   font-size: 12px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--surface-2);
   border: 1px solid var(--border);
   color: var(--ink-soft);
+  box-shadow: none;
 }
 
 .preset-btn:hover,
 .preset-btn[aria-pressed="true"] {
-  background: rgba(91, 224, 255, 0.14);
-  border-color: rgba(91, 224, 255, 0.35);
-  color: var(--cyan);
+  background: #f0f9ff;
+  border-color: #7dd3fc;
+  color: #0369a1;
 }
 
 .explorer-controls {
@@ -289,7 +326,7 @@ h3 {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-weight: 650;
+  font-weight: 660;
 }
 
 .dot-a,
@@ -301,11 +338,11 @@ h3 {
 }
 
 .dot-a {
-  background: var(--lime);
+  background: #059669;
 }
 
 .dot-b {
-  background: var(--cyan);
+  background: #0284c7;
 }
 
 .explorer-readout {
@@ -313,9 +350,9 @@ h3 {
   font-weight: 640;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
-  padding: 6px 12px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.05);
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: var(--surface-2);
   border: 1px solid var(--border);
   min-height: 30px;
   display: inline-flex;
@@ -345,7 +382,7 @@ h3 {
 }
 
 .rhythm-cell {
-  border-radius: 14px;
+  border-radius: 15px;
   padding: 15px 12px;
   border: 1px solid var(--border);
   background: var(--surface-2);
@@ -356,34 +393,35 @@ h3 {
 }
 
 .rhythm-cell.best {
-  border-color: rgba(166, 255, 26, 0.4);
-  box-shadow: inset 0 0 24px rgba(166, 255, 26, 0.08);
+  border-color: #a7f3d0;
+  background: #ecfdf5;
 }
 
 .rhythm-cell.worst {
-  border-color: rgba(255, 184, 77, 0.42);
-  box-shadow: inset 0 0 24px rgba(255, 184, 77, 0.09);
+  border-color: #fde68a;
+  background: #fffbeb;
 }
 
 .rhythm-day {
   font-size: 11px;
-  font-weight: 720;
+  font-weight: 740;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
 }
 
 .rhythm-val {
-  font-size: 21px;
-  font-weight: 760;
+  font-size: 20px;
+  font-weight: 780;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
+  color: var(--ink);
 }
 
 .rhythm-bar {
-  height: 5px;
+  height: 6px;
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.07);
+  background: rgba(15, 23, 42, 0.08);
   overflow: hidden;
   margin-top: 2px;
 }
@@ -396,7 +434,7 @@ h3 {
 }
 
 .rhythm-cell.best .rhythm-bar i {
-  background: var(--lime);
+  background: var(--emerald);
 }
 
 .rhythm-cell.worst .rhythm-bar i {
@@ -424,7 +462,7 @@ h3 {
 
 .lf-row {
   padding: 10px 0;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  border-bottom: 1px solid var(--border);
 }
 
 .lf-row:last-child {
@@ -444,7 +482,7 @@ h3 {
   position: relative;
   height: 9px;
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--surface-3);
   overflow: hidden;
 }
 
@@ -452,9 +490,9 @@ h3 {
   position: absolute;
   top: 0;
   bottom: 0;
-  background: rgba(255, 255, 255, 0.14);
-  border-left: 1px solid rgba(255, 255, 255, 0.4);
-  border-right: 1px solid rgba(255, 255, 255, 0.4);
+  background: rgba(15, 23, 42, 0.08);
+  border-left: 1.5px solid rgba(15, 23, 42, 0.35);
+  border-right: 1.5px solid rgba(15, 23, 42, 0.35);
 }
 
 .lf-fill {
@@ -485,6 +523,7 @@ h3 {
 
 .sport-head strong {
   font-size: 13.5px;
+  color: var(--ink);
 }
 
 .sport-head span {
@@ -494,9 +533,9 @@ h3 {
 }
 
 .sport-bar {
-  height: 6px;
+  height: 7px;
   border-radius: 99px;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--surface-3);
   overflow: hidden;
 }
 
@@ -504,7 +543,7 @@ h3 {
   display: block;
   height: 100%;
   border-radius: 99px;
-  background: linear-gradient(90deg, var(--cyan), var(--lime));
+  background: linear-gradient(90deg, #0284c7, #059669);
 }
 
 .sport-meta {
@@ -528,8 +567,9 @@ h3 {
 
 .recent-item a {
   font-size: 13px;
-  font-weight: 620;
+  font-weight: 640;
   display: block;
+  color: var(--ink);
 }
 
 .recent-item a:hover {
@@ -590,6 +630,10 @@ h3 {
   .cards-grid,
   .explorer-controls {
     grid-template-columns: 1fr;
+  }
+
+  .terrain-stage {
+    height: 250px;
   }
 
   .rhythm-grid {

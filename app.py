@@ -37,6 +37,8 @@ PUBLIC_FILES = {
     "icon-512.png": "image/png",
     "apple-touch-icon.png": "image/png",
     "pwa.js": "text/javascript",
+    "three.module.min.js": "text/javascript",
+    "viz3d.js": "text/javascript",
     "theme.css": "text/css",
     "activity.js": "text/javascript",
     "activity.css": "text/css",
@@ -47,16 +49,16 @@ PUBLIC_FILES = {
 }
 LOGIN = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#080a0d"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f4f6f9"><meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <title>Sign in · CIRQA</title><style>
-*{box-sizing:border-box}body{margin:0;background:#080a0d;color:#f4f7fa;font:16px/1.5 system-ui,sans-serif;min-height:100dvh;display:grid;place-items:center;padding:24px;color-scheme:dark}
-main{max-width:420px;width:100%;background:#14181e;border:1px solid #303944;border-radius:20px;padding:32px}
-img{border-radius:14px}h1{margin:18px 0 8px}p{color:#98a4b5}label{display:block;font-weight:600;margin:22px 0 8px}
-input,button{font:inherit;width:100%;padding:13px;border-radius:9px;border:1px solid #475464}input{background:#080a0d;color:#f4f7fa}button{margin-top:18px;background:#a3ff12;color:#080a0d;font-weight:700;cursor:pointer}
-input:focus-visible,button:focus-visible{outline:3px solid #5edfff;outline-offset:3px}.error{color:#ff927d}small{color:#98a4b5;display:block;margin-top:22px}
+*{box-sizing:border-box}body{margin:0;background:#f4f6f9;background-image:radial-gradient(800px 400px at 10% 0%,rgba(2,132,199,.09),transparent 65%),radial-gradient(700px 380px at 90% 0%,rgba(5,150,105,.08),transparent 65%);color:#0f172a;font:16px/1.5 Inter,system-ui,sans-serif;min-height:100dvh;display:grid;place-items:center;padding:24px;color-scheme:light}
+main{max-width:420px;width:100%;background:#ffffff;border:1px solid rgba(15,23,42,.08);border-radius:24px;padding:34px;box-shadow:0 20px 50px -16px rgba(15,23,42,.12)}
+img{border-radius:14px}h1{margin:18px 0 8px;letter-spacing:-.03em}p{color:#475569;margin-top:0}label{display:block;font-weight:650;font-size:13px;margin:22px 0 8px;color:#334155}
+input,button{font:inherit;width:100%;padding:13px 14px;border-radius:12px;border:1px solid rgba(15,23,42,.15)}input{background:#f8fafc;color:#0f172a}button{margin-top:18px;background:#0f172a;color:#ffffff;border-color:#0f172a;font-weight:700;cursor:pointer;box-shadow:0 6px 16px rgba(15,23,42,.16)}
+button:hover{background:#1e293b}input:focus-visible,button:focus-visible{outline:2px solid #0284c7;outline-offset:3px}.error{color:#be123c;background:#fff1f2;border:1px solid #fecdd3;padding:10px 12px;border-radius:10px;font-size:14px}small{color:#64748b;display:block;margin-top:22px;line-height:1.5}
 </style></head><body><main><img src="/icon-192.png" width="56" height="56" alt="CIRQA">
-<h1>Your CIRQA. With a screen.</h1><p>Sign in to your watch face, native Garmin metrics and training history.</p>
+<h1>Your CIRQA. With a screen.</h1><p>Sign in to your biometric overview, actionable insights and activity history.</p>
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 <form action="/login" method="post"><label for="password">Owner access code</label>
 <input id="password" name="password" type="password" autocomplete="current-password" required maxlength="128" autofocus>

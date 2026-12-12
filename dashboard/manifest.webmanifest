@@ -2,12 +2,12 @@
   "id": "/",
   "name": "CIRQA Watch",
   "short_name": "CIRQA",
-  "description": "Your private Garmin watch face, native metrics and training",
+  "description": "Your private Garmin biometric display, actionable insights and activity history",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#080a0d",
-  "theme_color": "#080a0d",
+  "background_color": "#f4f6f9",
+  "theme_color": "#f4f6f9",
   "icons": [
     {
       "src": "/icon-192.png",
