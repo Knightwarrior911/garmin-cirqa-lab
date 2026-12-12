@@ -6,8 +6,8 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
-    <title>CIRQA · Insights &amp; Review</title>
-    <meta name="theme-color" content="#f4f6f9" />
+    <title>CIRQA · Patterns &amp; Review</title>
+    <meta name="theme-color" content="#faf9f6" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="CIRQA" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -15,36 +15,27 @@
     <link rel="stylesheet" href="/theme.css" />
     <link rel="stylesheet" href="/insights.css" />
     <script src="/pwa.js" defer></script>
-    <script type="module" src="/viz3d.js"></script>
     <script src="/insights.js" defer></script>
   </head>
   <body>
     <div class="shell">
       <header class="topbar">
         <a class="brand" href="/">
-          <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24">
-              <path d="M12 3a9 9 0 1 0 9 9M12 7v5l3.5 2M19 3v4h4" />
-            </svg>
-          </span>
-          <span class="brand-text">
-            CIRQA<span>GARMIN BIOMETRIC DISPLAY</span>
-          </span>
+          <span class="brand-name">CIRQA</span>
+          <span class="brand-sub">Garmin Journal</span>
         </a>
         <nav class="app-nav" aria-label="Main navigation">
           <a href="/">
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                d="M12 3a9 9 0 1 0 9 9 9 9 0 0 0-9-9Zm0 4v5l3 2"
-              />
+              <path d="M12 3a9 9 0 1 0 9 9 9 9 0 0 0-9-9Zm0 4v5l3 2" />
             </svg>
-            Overview
+            Today
           </a>
           <a href="/insights" aria-current="page">
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3 17l5-5 4 3 7-9m-4 0h4v4M3 21h18" />
+              <path d="M4 18V9m5 9V5m5 13v-6m5 6V3" />
             </svg>
-            Insights
+            Patterns
           </a>
           <a href="/activities">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -55,7 +46,7 @@
         </nav>
         <div class="header-actions">
           <button id="open-feedback" class="btn-ghost" type="button">
-            Rate a session
+            Rate session
           </button>
           <button id="reload" class="btn" type="button">Refresh</button>
         </div>
@@ -63,11 +54,11 @@
 
       <section class="insights-head">
         <div>
-          <p class="eyebrow" id="review-date">DATA REVIEW &amp; ACTION</p>
-          <h1>Insights &amp; Trends</h1>
+          <p class="kicker" id="review-date">Review window</p>
+          <h1>Patterns &amp; review</h1>
           <p class="muted">
-            Rolling comparisons, recovery bottlenecks, weekly rhythm and load
-            balance across all your Garmin data.
+            Weekly rhythm, rolling period shifts, metric comparisons and
+            training load balance.
           </p>
         </div>
         <div class="segments" role="group" aria-label="Review window">
@@ -87,90 +78,86 @@
       <p id="status" class="muted" role="status">Analyzing saved readings…</p>
 
       <main id="insights-content" hidden>
-        <!-- 1. Actionable Insights Deck -->
-        <section class="section" aria-labelledby="deck-heading">
+        <!-- 1. Weekly Rhythm (Promoted First!) -->
+        <section class="section card" aria-labelledby="rhythm-heading">
           <div class="section-bar">
             <div>
-              <p class="eyebrow">WHAT TO ACT ON</p>
-              <h2 id="deck-heading">Priority insights</h2>
+              <h2 id="rhythm-heading">Weekly rhythm</h2>
+              <p id="rhythm-sub" class="muted"></p>
+            </div>
+            <div
+              id="rhythm-tabs"
+              class="segments"
+              role="group"
+              aria-label="Weekly rhythm metric"
+            >
+              <button type="button" data-rhythm="sleep_h" aria-pressed="true">
+                Sleep
+              </button>
+              <button
+                type="button"
+                data-rhythm="readiness"
+                aria-pressed="false"
+              >
+                Readiness
+              </button>
+              <button type="button" data-rhythm="stress" aria-pressed="false">
+                Stress
+              </button>
+              <button type="button" data-rhythm="steps" aria-pressed="false">
+                Steps
+              </button>
+              <button type="button" data-rhythm="load_avg" aria-pressed="false">
+                Load
+              </button>
+            </div>
+          </div>
+          <p id="rhythm-takeaway" class="rhythm-takeaway"></p>
+          <div id="rhythm-chart" class="rhythm-bars"></div>
+        </section>
+
+        <!-- 2. What Stands Out (Clean Editorial Findings) -->
+        <section class="section card" aria-labelledby="deck-heading">
+          <div class="section-bar">
+            <div>
+              <h2 id="deck-heading">What stands out</h2>
+              <p class="muted">
+                Signals worth acting on from your recent Garmin history.
+              </p>
             </div>
             <div
               id="card-filters"
               class="segments"
               role="group"
-              aria-label="Filter insights"
+              aria-label="Filter findings"
             ></div>
           </div>
-          <div id="cards-grid" class="cards-grid"></div>
+          <div id="cards-list" class="findings-list"></div>
         </section>
 
-        <!-- 1.5. Interactive 3D Biometric Terrain (Three.js) -->
-        <section class="section card" aria-labelledby="terrain-heading">
+        <!-- 3. Period-over-Period Comparison -->
+        <section class="section card" aria-labelledby="scorecard-heading">
           <div class="section-bar">
             <div>
-              <p class="eyebrow">3D BIOMETRIC STUDIO</p>
-              <h2 id="terrain-heading">Readiness, Sleep &amp; Load in 3D</h2>
-              <p class="stamp">
-                Drag to orbit · Hover or tap any pillar to inspect exact daily
-                measurements. Gaps stay empty.
-              </p>
-            </div>
-            <div class="terrain-tools">
-              <div id="terrain-readout" class="explorer-readout">
-                Hover or tap a 3D pillar
-              </div>
-              <div class="segments" role="group" aria-label="3D camera view">
-                <button type="button" data-cam="iso" aria-pressed="true">
-                  Isometric
-                </button>
-                <button type="button" data-cam="front" aria-pressed="false">
-                  Front
-                </button>
-                <button type="button" data-cam="top" aria-pressed="false">
-                  Top
-                </button>
-              </div>
+              <h2 id="scorecard-heading">Period comparison</h2>
+              <p id="comparison-dates" class="muted"></p>
             </div>
           </div>
-          <div
-            id="terrain-3d-stage"
-            class="stage-3d terrain-stage"
-            aria-label="Interactive Three.js 3D bar chart of Readiness, Sleep and Exercise Load"
-          >
-            <span class="stage-hint">Drag to orbit · Tap pillar</span>
-          </div>
-          <div class="terrain-legend">
-            <span><i style="background: #059669"></i>Front: Readiness (/100)</span>
-            <span><i style="background: #6366f1"></i>Middle: Sleep duration</span>
-            <span><i style="background: #0284c7"></i>Back: Daily Exercise Load</span>
-          </div>
+          <div id="scorecard-table" class="comparison-list"></div>
         </section>
 
-        <!-- 2. Period-over-Period Scorecard -->
-        <section class="section" aria-labelledby="scorecard-heading">
-          <div class="section-bar">
-            <div>
-              <p class="eyebrow">PERIOD-OVER-PERIOD</p>
-              <h2 id="scorecard-heading">Trend scorecard</h2>
-              <p id="comparison-dates" class="stamp"></p>
-            </div>
-          </div>
-          <div id="scorecard-grid" class="scorecard-grid"></div>
-        </section>
-
-        <!-- 3. Dual-Metric Interactive Explorer -->
+        <!-- 4. Compare Any Two Metrics -->
         <section class="section card" aria-labelledby="explorer-heading">
           <div class="section-bar">
             <div>
-              <p class="eyebrow">CORRELATION EXPLORER</p>
-              <h2 id="explorer-heading">Compare any two metrics</h2>
-              <p class="stamp">
-                Overlay two streams to spot how sleep, load, stress and recovery
-                move together. Hover or tap to inspect aligned days.
+              <h2 id="explorer-heading">Compare two metrics</h2>
+              <p class="muted">
+                Overlay two streams to see how sleep, load, stress and recovery
+                move together.
               </p>
             </div>
             <div id="explorer-readout" class="explorer-readout">
-              Move across chart to inspect
+              Tap or move over chart to inspect
             </div>
           </div>
           <div class="preset-bar" id="explorer-presets"></div>
@@ -189,52 +176,13 @@
           <div id="explorer-chart" class="svg-wrap"></div>
         </section>
 
-        <!-- 4. Weekly Rhythm (Day-of-Week Patterns) -->
-        <section class="section card" aria-labelledby="rhythm-heading">
-          <div class="section-bar">
-            <div>
-              <p class="eyebrow">WEEKLY RHYTHM</p>
-              <h2 id="rhythm-heading">Day-of-week patterns</h2>
-              <p id="rhythm-sub" class="stamp"></p>
-            </div>
-            <div
-              id="rhythm-tabs"
-              class="segments"
-              role="group"
-              aria-label="Weekly rhythm metric"
-            >
-              <button type="button" data-rhythm="sleep_h" aria-pressed="true">
-                Sleep
-              </button>
-              <button type="button" data-rhythm="stress" aria-pressed="false">
-                Stress
-              </button>
-              <button
-                type="button"
-                data-rhythm="readiness"
-                aria-pressed="false"
-              >
-                Readiness
-              </button>
-              <button type="button" data-rhythm="steps" aria-pressed="false">
-                Steps
-              </button>
-              <button type="button" data-rhythm="load_avg" aria-pressed="false">
-                Load
-              </button>
-            </div>
-          </div>
-          <div id="rhythm-grid" class="rhythm-grid"></div>
-        </section>
-
-        <!-- 5. Training Load, Native Load Focus & Sport Mix -->
+        <!-- 5. Workload, Native Load Focus & Activity Mix -->
         <section class="section load-layout" aria-labelledby="load-heading">
           <div class="card">
             <div class="section-bar">
               <div>
-                <p class="eyebrow">WORKLOAD &amp; BALANCE</p>
-                <h2 id="load-heading">Daily load &amp; acute trend</h2>
-                <p id="load-summary-line" class="stamp"></p>
+                <h2 id="load-heading">Daily load &amp; focus</h2>
+                <p id="load-summary-line" class="muted"></p>
               </div>
               <div id="load-readout" class="explorer-readout">
                 Inspect daily load
@@ -247,21 +195,15 @@
           <div class="card">
             <div class="section-bar">
               <div>
-                <p class="eyebrow">ALL ACTIVITIES</p>
                 <h2>Activity mix</h2>
-                <p id="mix-summary-line" class="stamp"></p>
+                <p id="mix-summary-line" class="muted"></p>
               </div>
             </div>
             <div id="sport-mix"></div>
             <div class="recent-reflections">
-              <div class="section-bar" style="margin-top: 20px">
-                <h3>Recent sessions &amp; effort</h3>
-                <button
-                  type="button"
-                  class="btn-ghost"
-                  data-open-feedback
-                  style="padding: 6px 10px; font-size: 11.5px"
-                >
+              <div class="section-bar" style="margin-top: 24px">
+                <h3>Recent sessions</h3>
+                <button type="button" class="btn-ghost" data-open-feedback>
                   Log effort
                 </button>
               </div>
@@ -272,9 +214,8 @@
       </main>
 
       <footer>
-        All insights are computed directly from your dated native Garmin
-        measurements · Missing readings stay gaps, never zero · Not medical
-        advice.
+        All patterns are calculated directly from dated native Garmin
+        measurements · Missing days stay gaps, never zero.
       </footer>
     </div>
 
@@ -282,7 +223,7 @@
     <dialog id="feedback-dialog" aria-labelledby="feedback-title">
       <div class="dialog-head">
         <div>
-          <p class="eyebrow">SESSION REFLECTION</p>
+          <p class="kicker">Session reflection</p>
           <h2 id="feedback-title">How did the session feel?</h2>
         </div>
         <button type="button" id="feedback-close" aria-label="Close reflection">
@@ -290,8 +231,8 @@
         </button>
       </div>
       <p class="muted">
-        Pairing Garmin heart rate and load with your subjective effort (0–10)
-        helps reveal hidden fatigue over time.
+        Pairing Garmin heart rate and load with your perceived effort (0–10)
+        makes fatigue easier to spot over time.
       </p>
       <form id="feedback-form">
         <div class="form-stack">

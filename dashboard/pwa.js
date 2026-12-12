@@ -5,7 +5,7 @@ window.addEventListener("pageshow", (event) => {
 });
 const safeArea = document.createElement("style");
 safeArea.textContent =
-  "body{padding-top:env(safe-area-inset-top);padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset-bottom);padding-left:env(safe-area-inset-left)}.account-control{font:inherit;font-size:12px;padding:8px 11px;border:1px solid rgba(15,23,42,0.14);border-radius:10px;background:#ffffff;color:#0f172a;cursor:pointer;white-space:nowrap}.account-control:focus-visible{outline:2px solid #0284c7;outline-offset:3px}header{flex-wrap:wrap}";
+  "body{padding-top:env(safe-area-inset-top);padding-right:env(safe-area-inset-right);padding-bottom:env(safe-area-inset-bottom);padding-left:env(safe-area-inset-left)}.account-control{font:inherit;font-size:13.5px;padding:7px 12px;border:1px solid #d4d0c8;border-radius:9px;background:#ffffff;color:#1a1917;cursor:pointer;white-space:nowrap}.account-control:focus-visible{outline:2px solid #1e5aa8;outline-offset:3px}header{flex-wrap:wrap}";
 document.head.append(safeArea);
 (async () => {
   try {

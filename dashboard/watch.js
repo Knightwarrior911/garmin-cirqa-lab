@@ -16,6 +16,8 @@ const hours = (s) =>
   valid(s)
     ? `${Math.floor(Math.round(s / 60) / 60)}h ${String(Math.round(s / 60) % 60).padStart(2, "0")}m`
     : "—";
+const hoursShort = (h) =>
+  numeric(h) ? `${h.toFixed(1)}h` : "—";
 const words = (v) =>
   typeof v === "string"
     ? v
@@ -30,7 +32,13 @@ const dateLabel = (d) =>
         day: "numeric",
         month: "short",
       })
-    : "Date unavailable";
+    : "No date";
+const weekdayShort = (d) =>
+  d
+    ? new Date(d.slice(0, 10) + "T12:00:00").toLocaleDateString(undefined, {
+        weekday: "short",
+      })
+    : "";
 const fullDateLabel = (d) =>
   d
     ? new Date(d.slice(0, 10) + "T12:00:00").toLocaleDateString(undefined, {
@@ -52,6 +60,7 @@ let days = [],
   brief = null,
   baselines = {},
   range = 28,
+  stripMetric = "readiness",
   refreshing = false,
   syncPending = false,
   hosting = "local",
@@ -71,14 +80,13 @@ const RUN_TYPES = new Set([
   "ultra_run",
 ]);
 
-// Daylight-calibrated high-contrast semantic colors
 const DEFINITIONS = [
   {
     id: "readiness",
-    title: "Training readiness",
+    title: "Readiness",
     field: "training_readiness",
     unit: "/100",
-    color: "#059669",
+    color: "#1d6f42",
     status: "training_readiness_level",
     info: "Garmin readiness combines sleep, recovery, HRV, acute load and recent sleep/stress history. This is a dated snapshot, not a live assessment.",
   },
@@ -87,16 +95,16 @@ const DEFINITIONS = [
     title: "Sleep",
     field: "sleep_seconds",
     unit: "",
-    color: "#6366f1",
+    color: "#4f46e5",
     duration: true,
     info: "Recorded time asleep and sleep stages. Awake time is separate. Timeline times use this device's local time zone.",
   },
   {
     id: "hrv",
-    title: "HRV status",
+    title: "HRV",
     field: "hrv_weekly_avg",
     unit: "ms",
-    color: "#7c3aed",
+    color: "#4f46e5",
     status: "hrv_status",
     info: "Seven-day average overnight HRV compared with Garmin's personal balanced baseline. Individual nights are tracked separately.",
   },
@@ -105,7 +113,7 @@ const DEFINITIONS = [
     title: "Body Battery",
     field: "body_battery_current",
     unit: "/100",
-    color: "#0284c7",
+    color: "#1e5aa8",
     info: "Garmin's recorded energy estimate. Intraday points appear only when returned; gaps over 30 minutes stay disconnected.",
   },
   {
@@ -113,23 +121,23 @@ const DEFINITIONS = [
     title: "Recovery time",
     field: "recovery_time_hours",
     unit: "h",
-    color: "#d97706",
-    info: "Garmin's recorded recovery time before the next hard session. Not a live countdown or an instruction to avoid easy movement.",
+    color: "#b45309",
+    info: "Garmin's recorded recovery time before the next hard session. Not a live countdown.",
   },
   {
     id: "heart-rate",
     title: "Resting heart rate",
     field: "resting_hr",
     unit: "bpm",
-    color: "#e11d48",
-    info: "Daily resting heart rate from Garmin, not your live pulse. Rising RHR above your 28-day norm often flags fatigue or stress.",
+    color: "#b91c1c",
+    info: "Daily resting heart rate from Garmin, not your live pulse. Rising RHR above your 28-day norm often reflects fatigue or stress.",
   },
   {
     id: "stress",
-    title: "Stress",
+    title: "Daily stress",
     field: "stress_avg",
     unit: "/100",
-    color: "#d97706",
+    color: "#b45309",
     info: "Garmin's daily average stress. Missing readings are never treated as low stress.",
   },
   {
@@ -137,7 +145,7 @@ const DEFINITIONS = [
     title: "Training status",
     field: "training_status",
     unit: "",
-    color: "#059669",
+    color: "#1d6f42",
     text: true,
     info: "Garmin's classification of your training state. Load focus, acute load, VO₂ max and HRV below retain their own dates.",
   },
@@ -146,7 +154,7 @@ const DEFINITIONS = [
     title: "Steps",
     field: "steps",
     unit: "steps",
-    color: "#059669",
+    color: "#1d6f42",
     info: "Recorded daily steps compared against the dated Garmin step goal.",
   },
   {
@@ -154,7 +162,7 @@ const DEFINITIONS = [
     title: "Acute load",
     field: "acute_load",
     unit: "load",
-    color: "#0284c7",
+    color: "#1e5aa8",
     info: "Native Garmin acute training load across all recorded activities.",
   },
   {
@@ -162,7 +170,7 @@ const DEFINITIONS = [
     title: "Load ratio",
     field: "load_ratio",
     unit: "×",
-    color: "#0284c7",
+    color: "#1e5aa8",
     info: "Garmin's acute-to-chronic workload ratio.",
   },
   {
@@ -170,7 +178,7 @@ const DEFINITIONS = [
     title: "Intensity minutes",
     field: "intensity_minutes",
     unit: "min",
-    color: "#d97706",
+    color: "#b45309",
     info: "Daily Garmin intensity minutes (vigorous minutes count twice).",
   },
   {
@@ -178,7 +186,7 @@ const DEFINITIONS = [
     title: "Active calories",
     field: "active_calories",
     unit: "kcal",
-    color: "#ea580c",
+    color: "#b45309",
     info: "Active energy expenditure estimated by Garmin. Total calories are shown separately.",
   },
   {
@@ -186,7 +194,7 @@ const DEFINITIONS = [
     title: "VO₂ max",
     field: "vo2_max",
     unit: "ml/kg/min",
-    color: "#0284c7",
+    color: "#1e5aa8",
     info: "Garmin's dated VO₂ max estimate. No estimate is invented by CIRQA.",
   },
   {
@@ -194,7 +202,7 @@ const DEFINITIONS = [
     title: "Respiration",
     field: "respiration_avg",
     unit: "brpm",
-    color: "#0284c7",
+    color: "#1e5aa8",
     info: "Average waking respiration from Garmin.",
   },
   {
@@ -202,7 +210,7 @@ const DEFINITIONS = [
     title: "Pulse Ox",
     field: "spo2_avg",
     unit: "%",
-    color: "#0284c7",
+    color: "#1e5aa8",
     info: "Native recorded SpO₂ average when available. Not a medical diagnostic reading.",
   },
   {
@@ -211,7 +219,7 @@ const DEFINITIONS = [
     field: "skin_temperature",
     extra: true,
     unit: "°C",
-    color: "#d97706",
+    color: "#b45309",
     info: "Garmin's overnight skin-temperature deviation.",
   },
   {
@@ -221,24 +229,23 @@ const DEFINITIONS = [
     extra: true,
     unit: "",
     duration: true,
-    color: "#6366f1",
+    color: "#4f46e5",
     info: "Native recorded nap duration.",
   },
 ];
 
+const DEFAULT_FACE = ["readiness", "sleep", "hrv", "body-battery"];
 const DEFAULT_PINS = [
-  "readiness",
-  "sleep",
-  "hrv",
-  "body-battery",
   "recovery",
   "heart-rate",
   "stress",
   "status",
   "steps",
+  "acute-load",
+  "load-ratio",
+  "intensity",
 ];
-const DEFAULT_FACE = ["sleep", "hrv", "body-battery", "recovery"];
-const PREF_KEY = "cirqa.watch.layout.v2";
+const PREF_KEY = "cirqa.watch.layout.v3";
 
 const defaults = () => ({
   face: [...DEFAULT_FACE],
@@ -323,271 +330,300 @@ function summary(def) {
   };
 }
 
-function formatDelta(def, b) {
+function formatDeltaPhrase(def, b) {
   if (!b || !numeric(b.delta)) return "";
-  const sign = b.delta > 0 ? "+" : "";
+  const ref = b.ref_label || "baseline";
   if (def.id === "sleep") {
     const mins = Math.round(b.delta * 60);
-    if (mins === 0) return "On avg";
-    return `${mins > 0 ? "+" : ""}${mins}m`;
+    if (Math.abs(mins) < 4) return `Right on your ${ref}`;
+    return `${mins > 0 ? "+" : ""}${mins} min vs ${ref}`;
   }
   if (def.id === "steps" || def.id === "calories") {
-    return `${sign}${Math.round(b.delta).toLocaleString()}`;
+    const sign = b.delta > 0 ? "+" : "";
+    return `${sign}${Math.round(b.delta).toLocaleString()} vs ${ref}`;
   }
   const decimals = Math.abs(b.delta) < 10 && b.delta % 1 !== 0 ? 1 : 0;
-  return `${sign}${b.delta.toFixed(decimals)}${def.unit === "/100" ? "" : def.unit ? " " + def.unit : ""}`;
+  const sign = b.delta > 0 ? "+" : "";
+  const unitTxt = def.unit === "/100" ? "" : def.unit ? " " + def.unit : "";
+  return `${sign}${b.delta.toFixed(decimals)}${unitTxt} vs ${ref}`;
 }
 
-function deltaBadge(def) {
-  const b = baselines[def.id];
-  const txt = formatDelta(def, b);
-  if (!txt) return "";
-  return `<span class="delta-chip ${esc(b.tone || "neutral")}" title="vs ${esc(b.ref_label || "baseline")}">${esc(txt)}</span>`;
-}
-
-function sparkline(id, color) {
-  const b = baselines[id];
-  const pts = b?.spark_7d;
-  if (!Array.isArray(pts)) return "";
-  const observed = pts.filter(numeric);
-  if (observed.length < 2) return "";
-  const lo = Math.min(...observed),
-    hi = Math.max(...observed);
-  const pad = hi === lo ? 1 : (hi - lo) * 0.15;
-  const minV = lo - pad,
-    maxV = hi + pad;
-  const X = (i) => (i / Math.max(1, pts.length - 1)) * 82 + 2;
-  const Y = (v) => 26 - ((v - minV) / Math.max(1e-6, maxV - minV)) * 22;
-  let path = "",
-    prev = false,
-    lastPt = null;
-  pts.forEach((v, i) => {
-    if (!numeric(v)) {
-      prev = false;
-      return;
-    }
-    const x = X(i),
-      y = Y(v);
-    path += `${prev ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`;
-    lastPt = { x, y };
-    prev = true;
-  });
-  return `<div class="spark-wrap" aria-hidden="true"><svg viewBox="0 0 86 30"><path d="${path}" fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>${lastPt ? `<circle cx="${lastPt.x.toFixed(1)}" cy="${lastPt.y.toFixed(1)}" r="3.2" fill="${color}" stroke="#ffffff" stroke-width="1.4"/>` : ""}</svg></div>`;
-}
-
-function icon(id) {
-  const p = {
-    readiness:
-      "M12 3v3m-8 6h3m10 0h3M6 6l2 2m8 0 2-2M5 19a9 9 0 1 1 14 0M12 12l4-4",
-    status: "M4 19V11m5 8V6m5 13V9m5 10V3",
-    sleep: "M19 15A8 8 0 0 1 9 5 8 8 0 1 0 19 15Z",
-    "body-battery": "M9 2h6v3h4v16H5V5h4M13 8l-4 6h4l-2 5 6-8h-4z",
-    hrv: "M2 12h4l3-7 4 14 3-9 2 2h4",
-    "heart-rate": "M12 20S2 14 2 8c0-5 7-6 10-1 3-5 10-4 10 1 0 6-10 12-10 12Z",
-    steps:
-      "M8 3c-2 0-3 3-3 6s1 4 3 4 3-1 3-4-1-6-3-6Zm-3 13h6v5H5ZM17 3h-3v5h3m1 3c-2 0-3 3-3 6s1 4 3 4 3-1 3-4-1-6-3-6Z",
-    recovery: "M12 4a8 8 0 1 1-7 4M3 3v6h6m3-2v6l3 2",
-    stress:
-      "M12 2c4 4 7 7 7 11a7 7 0 0 1-14 0c0-2 1-4 3-6l1 5 3-10ZM9 17l2-3 2 2 2-3",
-    vo2: "M11 3v7l-3-3C4 9 2 13 3 18c1 4 7 3 8 0V9m2-6v7l3-3c4 2 6 6 5 11-1 4-7 3-8 0V9",
-    respiration:
-      "M11 3v7l-3-3C4 9 2 13 3 18c1 4 7 3 8 0V9m2-6v7l3-3c4 2 6 6 5 11-1 4-7 3-8 0V9",
-    "pulse-ox":
-      "M12 2S5 10 5 15a7 7 0 0 0 14 0c0-5-7-13-7-13ZM9 17l6-6m-6 1h.01M15 17h.01",
-    calories:
-      "M13 2c1 6-5 7-3 11l3-3c6 4 7 10 1 12C3 23 2 13 6 8l1 5C10 10 8 6 13 2Z",
-    intensity: "M12 2 4 14h7l-1 8 10-13h-7z",
-    "skin-temperature":
-      "M10 14V5a2 2 0 0 1 4 0v9a5 5 0 1 1-4 0Zm2-6v9m5-11h3m-3 4h3",
-    naps: "M17 15A7 7 0 0 1 9 5a7 7 0 1 0 8 10ZM16 3h5l-5 5h5",
-    "acute-load": "M3 18h3v-5h4V9h4V5h4V2M3 22h18",
-    "load-ratio": "M12 3v18M3 7h18M6 7l-4 8h8L6 7Zm12 0-4 8h8l-4-8Z",
-  };
-  return `<span class="metric-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${p[id] || p.hrv}"/></svg></span>`;
+function formatShortDelta(def, b) {
+  if (!b || !numeric(b.delta)) return "";
+  if (def.id === "sleep") {
+    const m = Math.round(b.delta * 60);
+    return m === 0 ? "On avg" : `${m > 0 ? "+" : ""}${m}m`;
+  }
+  if (def.id === "steps" || def.id === "calories") {
+    return `${b.delta > 0 ? "+" : ""}${Math.round(b.delta).toLocaleString()}`;
+  }
+  const d = Math.abs(b.delta) < 10 && b.delta % 1 !== 0 ? 1 : 0;
+  return `${b.delta > 0 ? "+" : ""}${b.delta.toFixed(d)}${def.unit === "/100" ? "" : def.unit ? " " + def.unit : ""}`;
 }
 
 function readinessColor(v) {
   return !numeric(v)
-    ? "#64748b"
+    ? "#6b665f"
     : v >= 95
-      ? "#7c3aed"
+      ? "#4f46e5"
       : v >= 75
-        ? "#0284c7"
+        ? "#1e5aa8"
         : v >= 50
-          ? "#059669"
+          ? "#1d6f42"
           : v >= 25
-            ? "#d97706"
-            : "#e11d48";
+            ? "#b45309"
+            : "#b91c1c";
 }
 
 function metricColor(def, s) {
   return def.id === "readiness" ? readinessColor(s.number) : def.color;
 }
 
-function complication(id) {
-  const def = definition(id),
-    s = summary(def);
-  return `<a class="complication" href="#metric/${id}/overview" style="--accent:${metricColor(def, s)}">
-    <span class="comp-heading">${icon(id)}<span class="label">${esc(def.title)}</span></span>
-    <div class="comp-row">
-      <strong class="comp-value ${s.text ? "text-value" : ""}">${esc(s.value)}<small>${esc(s.unit)}</small></strong>
-      ${deltaBadge(def)}
-    </div>
-    ${def.unit === "/100" && valid(s.number) ? `<div class="comp-meter"><i style="width:${Math.min(100, s.number)}%"></i></div>` : ""}
-    <div class="comp-foot">
-      <span class="stamp">${esc(s.date ? dateLabel(s.date) : "Not recorded")}</span>
-      ${baselines[def.id]?.ref_label ? `<span class="stamp">vs ${esc(baselines[def.id].ref_label)}</span>` : ""}
-    </div>
-  </a>`;
+function pillarVisual(def, s) {
+  const d = s.day;
+  if (def.id === "readiness") {
+    const pct = valid(s.number) ? Math.min(100, s.number) : null;
+    return `<div class="scale-zones" aria-hidden="true">
+      <span style="width:24%;background:#fecaca"></span>
+      <span style="width:25%;background:#fde68a"></span>
+      <span style="width:25%;background:#bbf7d0"></span>
+      <span style="width:20%;background:#bfdbfe"></span>
+      <span style="width:6%;background:#ddd6fe"></span>
+      ${pct !== null ? `<i class="scale-pin" style="left:${pct}%"></i>` : ""}
+    </div>`;
+  }
+  if (def.id === "hrv" && d && valid(d.hrv_baseline_low) && valid(d.hrv_baseline_high) && d.hrv_baseline_high > d.hrv_baseline_low) {
+    const lo = d.hrv_baseline_low,
+      hi = d.hrv_baseline_high,
+      v = d.hrv_weekly_avg;
+    const min = Math.min(lo * 0.65, valid(v) ? v * 0.9 : lo);
+    const max = Math.max(hi * 1.35, valid(v) ? v * 1.1 : hi);
+    const pos = (x) => ((x - min) / Math.max(1e-6, max - min)) * 100;
+    return `<div class="scale-track" aria-hidden="true">
+      <div class="scale-band" style="left:${pos(lo).toFixed(1)}%;width:${(pos(hi) - pos(lo)).toFixed(1)}%"></div>
+      ${valid(v) ? `<i class="scale-pin" style="left:${pos(v).toFixed(1)}%"></i>` : ""}
+    </div>`;
+  }
+  if (def.id === "sleep" && valid(s.number)) {
+    const pct = Math.min(100, (s.number / (8 * 3600)) * 100);
+    return `<div class="scale-track" aria-hidden="true"><div class="scale-fill" style="width:${pct.toFixed(1)}%;background:#4f46e5"></div></div>`;
+  }
+  if (def.unit === "/100" && valid(s.number)) {
+    return `<div class="scale-track" aria-hidden="true"><div class="scale-fill" style="width:${Math.min(100, s.number)}%;background:${metricColor(def, s)}"></div></div>`;
+  }
+  return "";
 }
 
-function glance(id) {
+function pillarCard(id) {
   const def = definition(id),
     s = summary(def),
+    b = baselines[def.id],
     col = metricColor(def, s);
-  return `<a class="glance" href="#metric/${id}/overview" style="--accent:${col}">
-    <div class="glance-top">
-      <div class="glance-id">${icon(id)}<span class="glance-title">${esc(def.title)}</span></div>
-      ${deltaBadge(def)}
+
+  let context = "";
+  let tone = b?.tone || "neutral";
+  if (def.id === "hrv" && s.day?.hrv_baseline_low && s.day?.hrv_baseline_high) {
+    context = `${words(s.day.hrv_status) || "Recorded"} · ${num(s.day.hrv_baseline_low)}–${num(s.day.hrv_baseline_high)} ms band`;
+    if (String(s.day.hrv_status || "").toUpperCase() === "BALANCED") tone = "positive";
+    else if (["LOW", "UNBALANCED"].includes(String(s.day.hrv_status || "").toUpperCase())) tone = "caution";
+  } else if (def.id === "sleep" && valid(s.day?.sleep_score)) {
+    const delta = formatDeltaPhrase(def, b);
+    context = `Score ${num(s.day.sleep_score)}/100${delta ? " · " + delta : ""}`;
+  } else if (def.id === "body-battery" && valid(s.day?.body_battery_high)) {
+    context = `High ${num(s.day.body_battery_high)} · Low ${num(s.day.body_battery_low)}`;
+    tone = "neutral";
+  } else if (def.id === "readiness") {
+    const delta = formatDeltaPhrase(def, b);
+    context = `${words(s.day?.training_readiness_level) || "Recorded"}${delta ? " · " + delta : ""}`;
+  } else {
+    context = formatDeltaPhrase(def, b) || s.sub;
+  }
+
+  return `<a class="pillar" href="#metric/${id}/overview" style="--accent:${col}">
+    <div class="pillar-head">
+      <span class="pillar-name">${esc(def.title)}</span>
+      <span class="pillar-date">${esc(s.date === overview.today ? "Today" : dateLabel(s.date))}</span>
     </div>
-    <div class="glance-body">
-      <div class="glance-value ${s.text ? "text-value" : ""}">${esc(s.value)}<small>${esc(s.unit)}</small></div>
-      ${sparkline(id, col)}
-    </div>
-    <div class="glance-foot">
-      <span class="glance-sub">${esc(s.sub)}</span>
-      <span>${esc(s.date ? dateLabel(s.date) : "—")}</span>
-    </div>
+    <div class="pillar-value ${s.text ? "text-value" : ""}">${esc(s.value)}<small>${esc(s.unit)}</small></div>
+    ${pillarVisual(def, s)}
+    <div class="pillar-context ${esc(tone)}">${esc(context)}</div>
   </a>`;
 }
 
-function briefSection() {
-  const b = brief;
-  if (!b) {
-    return `<section class="brief-card"><p class="eyebrow">DAILY ACTION BRIEF</p><h2 class="brief-headline">Sync Garmin to unlock insights</h2><p class="brief-summary">Once readings load, CIRQA synthesizes your readiness factors, HRV baseline, sleep debt and load balance into actionable priorities.</p></section>`;
-  }
-  const stateClass =
-    b.state === "ready"
-      ? "pill-ready"
-      : b.state === "recover"
-        ? "pill-recover"
-        : b.state === "steady"
-          ? "pill-steady"
-          : "pill-stale";
+const WEEK_STRIP_SPECS = [
+  { id: "readiness", label: "Readiness", fmt: (v) => `${Math.round(v)}`, unit: "/100", color: "#1d6f42", fixedMax: 100 },
+  { id: "sleep", label: "Sleep", fmt: (v) => hoursShort(v), unit: "h", color: "#4f46e5", fixedMax: 9.5 },
+  { id: "hrv-night", label: "Overnight HRV", fmt: (v) => `${Math.round(v)}`, unit: "ms", color: "#4f46e5", fixedMax: null },
+  { id: "heart-rate", label: "Resting HR", fmt: (v) => `${Math.round(v)}`, unit: "bpm", color: "#b91c1c", fixedMax: null },
+  { id: "stress", label: "Stress", fmt: (v) => `${Math.round(v)}`, unit: "/100", color: "#b45309", fixedMax: 100 },
+];
 
-  const drivers = [
-    ...(b.drivers_caution || []).map(
-      (t) => `<span class="pill pill-caution">${esc(t)}</span>`,
-    ),
-    ...(b.drivers_positive || []).map(
-      (t) => `<span class="pill pill-positive">${esc(t)}</span>`,
-    ),
-  ].join("");
+function weekStripPanel() {
+  const spec = WEEK_STRIP_SPECS.find((s) => s.id === stripMetric) || WEEK_STRIP_SPECS[0];
+  const b = baselines[spec.id];
+  const vals = b?.spark_7d || [];
+  const dates = b?.spark_dates || [];
+  const observed = vals.filter(numeric);
+  const maxVal = spec.fixedMax || (observed.length ? Math.max(...observed) * 1.15 : 100);
+  const minBase = spec.id === "heart-rate" && observed.length ? Math.max(0, Math.min(...observed) - 12) : 0;
 
-  const actionsHtml = (b.top_actions || []).length
-    ? `<div class="action-list">${b.top_actions
-        .map((a) => {
-          const href = a.metric_id
-            ? `#metric/${a.metric_id}/overview`
-            : "/insights";
-          return `<a class="action-item" href="${href}">
-            <span class="action-dot ${esc(a.priority)}" aria-hidden="true"></span>
-            <div>
-              <strong>${esc(a.title)}</strong>
-              <p>${esc(a.action)}</p>
-            </div>
-            <div class="action-meta">
-              ${a.metric_badge ? `<span class="pill pill-${a.priority === "action" ? "action" : a.priority === "positive" ? "positive" : "caution"}">${esc(a.metric_badge)}</span>` : ""}
-              <span class="action-arrow" aria-hidden="true">›</span>
-            </div>
-          </a>`;
-        })
-        .join("")}</div>`
-    : `<p class="muted">No immediate bottlenecks flagged. Open Insights to review weekly and monthly trends.</p>`;
+  const avg28 = b?.avg_28d;
+  const pctFor = (v) =>
+    Math.max(8, Math.min(100, ((v - minBase) / Math.max(1e-6, maxVal - minBase)) * 100));
 
-  return `<section class="brief-card" aria-label="Actionable daily brief">
-    <div class="brief-top">
-      <p class="eyebrow" style="margin:0">TODAY'S ACTION BRIEF</p>
-      <span class="pill ${stateClass}">${esc(b.badge)}</span>
+  const avgLine =
+    numeric(avg28) && observed.length
+      ? `<div class="week-avg-line" style="bottom:${(32 + (pctFor(avg28) / 100) * 128).toFixed(1)}px"><span class="week-avg-label">28d avg: ${esc(spec.fmt(avg28))}</span></div>`
+      : "";
+
+  const cols = dates
+    .map((dt, i) => {
+      const v = vals[i];
+      const isToday = dt === overview.today;
+      const hPct = numeric(v) ? pctFor(v) : 0;
+      const barH = numeric(v) ? Math.max(8, (hPct / 100) * 116) : 4;
+      return `<div class="week-col-wrap">
+        <div class="week-col">
+          <span class="week-col-val">${numeric(v) ? esc(spec.fmt(v)) : "—"}</span>
+          <div class="week-col-bar ${isToday ? "is-today" : ""} ${!numeric(v) ? "is-missing" : ""}" style="height:${barH.toFixed(0)}px;${numeric(v) && !isToday ? `background:${spec.color}` : ""}"></div>
+        </div>
+        <span class="week-col-day">${esc(isToday ? "Today" : weekdayShort(dt))}</span>
+      </div>`;
+    })
+    .join("");
+
+  const avg7Txt = numeric(b?.avg_7d)
+    ? `7-day average: ${spec.fmt(b.avg_7d)}${spec.unit === "h" ? "" : " " + spec.unit}`
+    : "No readings in the last 7 days";
+  const avg28Txt = numeric(avg28)
+    ? ` · 28-day average: ${spec.fmt(avg28)}${spec.unit === "h" ? "" : " " + spec.unit}`
+    : "";
+
+  return `<section class="card" aria-label="Last 7 days">
+    <div class="section-header">
+      <h2>Last 7 days</h2>
+      <a class="text-link" href="/insights">Weekly rhythm →</a>
     </div>
-    <div>
-      <h2 class="brief-headline">${esc(b.headline)}</h2>
-      <p class="brief-summary" style="margin-top:8px">${esc(b.summary)}</p>
+    <div class="week-strip-tabs" role="group" aria-label="7-day metric">
+      ${WEEK_STRIP_SPECS.map((s) => `<button type="button" data-strip="${s.id}" aria-pressed="${s.id === stripMetric}">${esc(s.label)}</button>`).join("")}
     </div>
-    ${drivers ? `<div class="signal-tags">${drivers}</div>` : ""}
-    ${actionsHtml}
-    <div class="brief-footer">
-      <div class="report-pills">
-        <a href="#report/morning">Morning brief</a>
-        <a href="#report/evening">Evening check</a>
-      </div>
-      <a class="insights-cta" href="/insights">Full Insights &amp; Review →</a>
+    <div class="week-bars">${avgLine}${cols}</div>
+    <p class="week-strip-note">${esc(avg7Txt + avg28Txt)}</p>
+  </section>`;
+}
+
+function focusPanel() {
+  const actions = brief?.top_actions || [];
+  const labelFor = (p) =>
+    p === "action" ? "Needs attention" : p === "positive" ? "Going well" : "Worth watching";
+  return `<section class="card" aria-label="What needs attention">
+    <div class="section-header">
+      <h2>Key takeaways</h2>
+      <a class="text-link" href="/insights">All patterns →</a>
+    </div>
+    <div class="focus-list">
+      ${
+        actions.length
+          ? actions
+              .map((a) => {
+                const href = a.metric_id
+                  ? `#metric/${a.metric_id}/overview`
+                  : "/insights";
+                return `<a class="focus-item priority-${esc(a.priority)}" href="${href}">
+                  <div class="focus-kicker">${esc(labelFor(a.priority))} · ${esc(a.category)}</div>
+                  <h3>${esc(a.title)}</h3>
+                  <p>${esc(a.action)}</p>
+                </a>`;
+              })
+              .join("")
+          : '<p class="muted">Everything looks steady today. Open Patterns to review your weekly rhythm and 28-day trends.</p>'
+      }
+    </div>
+    <div class="brief-links-row">
+      <a class="text-link" href="#report/morning">Morning summary</a>
+      <a class="text-link" href="#report/evening">Evening check</a>
     </div>
   </section>`;
+}
+
+function ledgerRow(id) {
+  const def = definition(id),
+    s = summary(def),
+    b = baselines[def.id];
+  const delta = formatShortDelta(def, b);
+  return `<a class="ledger-row" href="#metric/${id}/overview">
+    <div>
+      <span class="ledger-title">${esc(def.title)}</span>
+      <span class="ledger-sub">${esc(s.sub)}</span>
+    </div>
+    <div class="ledger-right">
+      <span class="ledger-val">${esc(s.value)}${s.unit ? " " + esc(s.unit) : ""}</span>
+      ${delta ? `<span class="ledger-delta ${esc(b.tone || "")}">${esc(delta)} vs avg</span>` : `<span class="ledger-delta">${esc(s.date ? dateLabel(s.date) : "—")}</span>`}
+    </div>
+  </a>`;
 }
 
 function home() {
-  const pinned = prefs.order.filter((id) => prefs.pins.includes(id));
-  const unpinned = DEFINITIONS.filter((d) => !prefs.pins.includes(d.id));
-  const sReady = summary(definition("readiness"));
-  const sSleep = summary(definition("sleep"));
-  const sBB = summary(definition("body-battery"));
-  const readyCol = readinessColor(sReady.number);
+  const b = brief;
+  const stateClass =
+    b?.state === "ready"
+      ? "tag-ready"
+      : b?.state === "recover"
+        ? "tag-recover"
+        : b?.state === "steady"
+          ? "tag-steady"
+          : "tag-stale";
 
-  return `<div class="hero-grid">
-    <section class="watch-face" aria-label="Today snapshot">
-      <div class="today-face-head">
-        <div>
-          <p class="eyebrow">TODAY · 3D BIOMETRIC VITALITY</p>
-          <h1 tabindex="-1">Today</h1>
-          <p class="today-subdate">${esc(fullDateLabel(overview.today) || dateLabel(overview.today))}</p>
-        </div>
-        <span class="pill ${brief?.state === "ready" ? "pill-ready" : brief?.state === "recover" ? "pill-recover" : "pill-steady"}">${esc(sReady.sub || "Dated")}</span>
+  const secondaryIds = prefs.order.filter(
+    (id) => prefs.pins.includes(id) && !prefs.face.includes(id),
+  );
+  const moreIds = DEFINITIONS.filter(
+    (d) => !prefs.face.includes(d.id) && !secondaryIds.includes(d.id),
+  );
+
+  return `
+    <section class="daily-lead">
+      <div class="lead-meta">
+        <span class="lead-date">${esc(fullDateLabel(overview.today) || dateLabel(overview.today))}</span>
+        ${b ? `<span class="tag ${stateClass}">${esc(b.badge)}</span>` : ""}
       </div>
-      <div class="hero-3d-wrap">
-        <div id="hero-3d-stage" class="stage-3d hero-3d-stage" aria-label="Interactive 3D biometric rings for Readiness, Sleep and Body Battery">
-          <span class="stage-hint">Drag 3D</span>
-        </div>
-        <div class="rings-legend">
-          <a class="ring-leg-item" href="#metric/readiness/overview">
-            <span class="ring-leg-left"><i class="ring-swatch" style="background:${readyCol}"></i><span>Readiness</span></span>
-            <strong>${esc(sReady.value)}<small>/100</small></strong>
-          </a>
-          <a class="ring-leg-item" href="#metric/sleep/overview">
-            <span class="ring-leg-left"><i class="ring-swatch" style="background:#6366f1"></i><span>Sleep</span></span>
-            <strong>${esc(sSleep.value)}</strong>
-          </a>
-          <a class="ring-leg-item" href="#metric/body-battery/overview">
-            <span class="ring-leg-left"><i class="ring-swatch" style="background:#0284c7"></i><span>Body Battery</span></span>
-            <strong>${esc(sBB.value)}<small>/100</small></strong>
-          </a>
-        </div>
-      </div>
-      <div class="complications">${prefs.face.map(complication).join("")}</div>
+      <h1 tabindex="-1">${esc(b?.headline || "Your daily briefing")}</h1>
+      <p class="lead-summary">${esc(b?.summary || "Native Garmin readings compared against your personal 7-day and 28-day baselines.")}</p>
     </section>
-    ${briefSection()}
-  </div>
-  <section aria-label="Pinned biometric glances">
-    <div class="section-head">
-      <h2>Glances <span class="section-head-sub">7-day trend &amp; personal baseline delta</span></h2>
-      <button type="button" class="btn-ghost" data-customize>Edit layout</button>
+
+    <section class="pillars-grid" aria-label="Core metrics">
+      ${prefs.face.map(pillarCard).join("")}
+    </section>
+
+    <div class="home-sections">
+      ${weekStripPanel()}
+      ${focusPanel()}
     </div>
-    <div class="glances-grid">
-      ${pinned.map(glance).join("") || '<p class="empty">No pinned glances. Click Edit layout to pin metrics.</p>'}
-    </div>
-    <details class="advanced">
-      <summary>All metrics (${unpinned.length} more) &amp; data provenance</summary>
-      <div class="metric-links">
-        ${unpinned
-          .map((d) => {
-            const s = summary(d);
-            return `<a href="#metric/${d.id}/overview" style="--accent:${metricColor(d, s)}"><span>${esc(d.title)}</span><strong>${esc(s.value)} ${esc(s.unit)}</strong></a>`;
-          })
-          .join("")}
+
+    <section class="ledger-section" aria-label="Other recorded metrics">
+      <div class="section-header">
+        <h2>Supporting metrics</h2>
+        <button type="button" class="btn-ghost" data-customize>Edit layout</button>
       </div>
-      <p>Every metric reflects dated native Garmin measurements. Baseline deltas compare your latest recorded value against your rolling 28-day (or 7-day) personal mean. Missing days remain gaps and are never treated as zero.</p>
-    </details>
-  </section>`;
+      <div class="ledger-grid">
+        ${secondaryIds.map(ledgerRow).join("") || '<p class="empty">No secondary metrics selected. Use Edit layout to add any metric.</p>'}
+      </div>
+      ${
+        moreIds.length
+          ? `<details class="advanced">
+              <summary>More recorded metrics (${moreIds.length})</summary>
+              <div class="metric-links">
+                ${moreIds
+                  .map((d) => {
+                    const s = summary(d);
+                    return `<a href="#metric/${d.id}/overview"><span>${esc(d.title)}</span><strong>${esc(s.value)} ${esc(s.unit)}</strong></a>`;
+                  })
+                  .join("")}
+              </div>
+            </details>`
+          : ""
+      }
+    </section>`;
 }
 
 const stat = (label, value, unit = "") =>
@@ -598,7 +634,7 @@ function related(ids) {
     .map((id) => {
       const d = definition(id),
         s = summary(d);
-      return `<a href="#metric/${id}/overview" style="--accent:${metricColor(d, s)}"><span>${esc(d.title)}<small class="stamp"> · ${esc(s.date ? dateLabel(s.date) : "Not recorded")}</small></span><strong>${esc(s.value)} ${esc(s.unit)}</strong></a>`;
+      return `<a href="#metric/${id}/overview"><span>${esc(d.title)} · ${esc(s.date ? dateLabel(s.date) : "Not recorded")}</span><strong>${esc(s.value)} ${esc(s.unit)}</strong></a>`;
     })
     .join("")}</div>`;
 }
@@ -612,14 +648,14 @@ function baselineContextBanner(def) {
       : def.id === "sleep"
         ? hours(v * 3600)
         : `${num(v, Math.abs(v) < 10 ? 1 : 0)} ${def.unit}`;
-  const deltaTxt = formatDelta(def, b);
+  const phrase = formatDeltaPhrase(def, b);
   return `<div class="context-banner">
     <div class="context-banner-stats">
       <div class="context-stat"><span>Latest</span><strong>${esc(fmt(b.latest))}</strong></div>
       <div class="context-stat"><span>7-day avg (${b.count_7d}d)</span><strong>${esc(fmt(b.avg_7d))}</strong></div>
       <div class="context-stat"><span>28-day avg (${b.count_28d}d)</span><strong>${esc(fmt(b.avg_28d))}</strong></div>
     </div>
-    ${deltaTxt ? `<span class="pill pill-${b.tone === "positive" ? "positive" : b.tone === "caution" ? "caution" : "neutral"}">${esc(deltaTxt)} vs ${esc(b.ref_label || "baseline")}</span>` : ""}
+    ${phrase ? `<span class="tag tag-${b.tone === "positive" ? "positive" : b.tone === "caution" ? "caution" : "neutral"}">${esc(phrase)}</span>` : ""}
   </div>`;
 }
 
@@ -668,24 +704,24 @@ function historyChart(
     ? 100
     : Math.max(low + 1, maxVal + (maxVal - minVal) * 0.18 + 0.5);
 
-  const W = 520,
-    H = 200,
-    L = 44,
-    R = 496,
+  const W = 560,
+    H = 220,
+    L = 48,
+    R = 536,
     T = 22,
-    B = 162;
+    B = 178;
   const X = (i) => L + (i * (R - L)) / Math.max(1, range - 1);
   const Y = (v) => B - ((v - low) / Math.max(1e-6, high - low)) * (B - T);
   const cid = `hc-${++chartSeq}`;
 
-  let svg = `<defs><linearGradient id="${cid}-grad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${def.color}" stop-opacity="0.22"/><stop offset="100%" stop-color="${def.color}" stop-opacity="0.01"/></linearGradient></defs>`;
+  let svg = `<defs><linearGradient id="${cid}-grad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${def.color}" stop-opacity="0.16"/><stop offset="100%" stop-color="${def.color}" stop-opacity="0.01"/></linearGradient></defs>`;
 
   [low, (low + high) / 2, high].forEach((v) => {
-    svg += `<path d="M${L} ${Y(v).toFixed(1)}H${R}" stroke="rgba(15,23,42,0.08)"/><text x="${L - 8}" y="${(Y(v) + 3.5).toFixed(1)}" text-anchor="end">${num(v, 1)}</text>`;
+    svg += `<path d="M${L} ${Y(v).toFixed(1)}H${R}" stroke="#e7e5e0"/><text x="${L - 8}" y="${(Y(v) + 4).toFixed(1)}" text-anchor="end">${num(v, 1)}</text>`;
   });
 
   const avgY = Y(avgVal);
-  svg += `<path d="M${L} ${avgY.toFixed(1)}H${R}" stroke="${def.color}" stroke-opacity="0.5" stroke-dasharray="4 4"/><text x="${R}" y="${Math.max(12, avgY - 5).toFixed(1)}" text-anchor="end" fill="${def.color}" font-weight="600">avg ${duration ? hours(avgVal * 3600) : num(avgVal, 1)}</text>`;
+  svg += `<path d="M${L} ${avgY.toFixed(1)}H${R}" stroke="${def.color}" stroke-opacity="0.5" stroke-dasharray="4 4"/><text x="${R}" y="${Math.max(14, avgY - 6).toFixed(1)}" text-anchor="end" fill="${def.color}" font-weight="600">avg ${duration ? hours(avgVal * 3600) : num(avgVal, 1)}</text>`;
 
   let segs = [],
     cur = [];
@@ -712,11 +748,11 @@ function historyChart(
       svg += `<path d="${lineD}" fill="none" stroke="${def.color}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>`;
     }
     seg.forEach((p) => {
-      svg += `<circle cx="${X(p.i).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="${range <= 14 ? 3.8 : 2.8}" fill="${def.color}" stroke="#ffffff" stroke-width="1.3"/>`;
+      svg += `<circle cx="${X(p.i).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="${range <= 14 ? 4 : 3}" fill="${def.color}" stroke="#ffffff" stroke-width="1.5"/>`;
     });
   });
 
-  svg += `<line class="crosshair" x1="0" y1="${T}" x2="0" y2="${B}" stroke="rgba(15,23,42,0.35)" stroke-dasharray="3 3" visibility="hidden"/>`;
+  svg += `<line class="crosshair" x1="0" y1="${T}" x2="0" y2="${B}" stroke="#736f68" stroke-dasharray="3 3" visibility="hidden"/>`;
   svg += `<circle class="crossdot" cx="0" cy="0" r="5.5" fill="${def.color}" stroke="#ffffff" stroke-width="2" visibility="hidden"/>`;
 
   const ticks =
@@ -725,7 +761,7 @@ function historyChart(
       : [0, Math.floor((range - 1) / 3), Math.floor(((range - 1) * 2) / 3), range - 1];
   ticks.forEach((i) => {
     if (rows[i])
-      svg += `<text x="${X(i).toFixed(1)}" y="${H - 10}" text-anchor="middle">${dateLabel(rows[i].date)}</text>`;
+      svg += `<text x="${X(i).toFixed(1)}" y="${H - 12}" text-anchor="middle">${dateLabel(rows[i].date)}</text>`;
   });
 
   const pointsMeta = rows.map((r, i) => ({
@@ -746,7 +782,7 @@ function historyChart(
     <div class="chart-head">
       <div>
         <h3>${esc(title)} · ${duration ? "hours" : esc(unit || "value")}</h3>
-        <p class="stamp">${observed.length}/${range} days recorded · Period avg ${duration ? hours(avgVal * 3600) : num(avgVal, 1)} ${duration ? "" : esc(unit)} · Gaps preserved</p>
+        <p class="stamp">${observed.length}/${range} days recorded · Period avg ${duration ? hours(avgVal * 3600) : num(avgVal, 1)} ${duration ? "" : esc(unit)}</p>
       </div>
       <div class="chart-readout" data-readout="${cid}">${esc(defaultReadout)}</div>
     </div>
@@ -796,7 +832,7 @@ function detailNotice(day) {
     return `<p class="empty">${esc(entry.error)} <button type="button" data-retry-day="${esc(day.date)}">Retry detail</button></p>`;
   if (entry && !entry.day)
     return '<p class="muted" role="status">Loading recorded detail…</p>';
-  return '<p class="empty">No intraday points stored for this date. Sync now to collect native detail; older daily summaries remain intact.</p>';
+  return '<p class="empty">No intraday points stored for this date. Sync to collect native detail; daily summaries remain intact.</p>';
 }
 
 function intradayTimeline(day, def, title, unit, fixed = false) {
@@ -811,12 +847,12 @@ function intradayTimeline(day, def, title, unit, fixed = false) {
   const high = fixed
     ? 100
     : Math.ceil(Math.max(...observed.map((r) => r.value)) / 20) * 20;
-  const W = 520,
-    H = 200,
-    L = 40,
-    R = 496,
+  const W = 560,
+    H = 220,
+    L = 44,
+    R = 536,
     T = 22,
-    B = 162;
+    B = 178;
   const X = (t) =>
     L + ((Date.parse(t) - start) / Math.max(1, end - start)) * (R - L);
   const Y = (v) => B - (v / Math.max(1, high)) * (B - T);
@@ -861,26 +897,26 @@ function intradayTimeline(day, def, title, unit, fixed = false) {
       <div class="chart-readout" data-readout="${cid}">${esc(defaultReadout)}</div>
     </div>
     <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}" data-points="${esc(JSON.stringify(hoverPts))}" data-default="${esc(defaultReadout)}">
-      <path d="M${L} ${T}H${R}M${L} ${(T + B) / 2}H${R}M${L} ${B}H${R}" stroke="rgba(15,23,42,0.08)" fill="none"/>
+      <path d="M${L} ${T}H${R}M${L} ${(T + B) / 2}H${R}M${L} ${B}H${R}" stroke="#e7e5e0" fill="none"/>
       <path d="${path}" stroke="${def.color}" stroke-width="2.2" fill="none" stroke-linecap="round"/>
       ${dots}
-      <line class="crosshair" x1="0" y1="${T}" x2="0" y2="${B}" stroke="rgba(15,23,42,0.35)" stroke-dasharray="3 3" visibility="hidden"/>
+      <line class="crosshair" x1="0" y1="${T}" x2="0" y2="${B}" stroke="#736f68" stroke-dasharray="3 3" visibility="hidden"/>
       <circle class="crossdot" cx="0" cy="0" r="5" fill="${def.color}" stroke="#ffffff" stroke-width="2" visibility="hidden"/>
       <text x="${L - 8}" y="${T + 4}" text-anchor="end">${high}</text>
       <text x="${L - 8}" y="${(T + B) / 2 + 4}" text-anchor="end">${Math.round(high / 2)}</text>
       <text x="${L - 8}" y="${B + 4}" text-anchor="end">0</text>
-      <text x="${L}" y="${H - 10}">${timeLabel(p[0].time)}</text>
-      <text x="${R}" y="${H - 10}" text-anchor="end">${timeLabel(p.at(-1).time)}</text>
+      <text x="${L}" y="${H - 12}">${timeLabel(p[0].time)}</text>
+      <text x="${R}" y="${H - 12}" text-anchor="end">${timeLabel(p.at(-1).time)}</text>
     </svg>
     <details id="intraday-values"><summary>Recorded points (${p.length})</summary><div class="table-scroll"><table><thead><tr><th>Time</th><th>${esc(unit || "Value")}</th></tr></thead><tbody>${p.map((v) => `<tr><td>${timeLabel(v.time)}</td><td>${num(v.value)}</td></tr>`).join("")}</tbody></table></div></details>
   </div>`;
 }
 
 const SLEEP_STAGES = [
-  ["Deep", "sleep_deep_s", "#4338ca"],
-  ["Light", "sleep_light_s", "#0284c7"],
-  ["REM", "sleep_rem_s", "#7c3aed"],
-  ["Awake", "sleep_awake_s", "#d97706"],
+  ["Deep", "sleep_deep_s", "#3730a3"],
+  ["Light", "sleep_light_s", "#1e5aa8"],
+  ["REM", "sleep_rem_s", "#6d28d9"],
+  ["Awake", "sleep_awake_s", "#b45309"],
 ];
 
 function sleepTimeline(d) {
@@ -893,19 +929,19 @@ function sleepTimeline(d) {
     const stage = SLEEP_STAGES.findIndex((s) => s[0] === row.stage);
     if (stage < 0) continue;
     const x =
-        52 + ((Date.parse(row.start) - start) / Math.max(1, end - start)) * 440,
+        58 + ((Date.parse(row.start) - start) / Math.max(1, end - start)) * 474,
       w =
         ((Date.parse(row.end) - Date.parse(row.start)) /
           Math.max(1, end - start)) *
-        440;
-    svg += `<rect x="${x.toFixed(1)}" y="${20 + stage * 28}" width="${Math.max(1.2, w).toFixed(1)}" height="20" rx="4" fill="${SLEEP_STAGES[stage][2]}"><title>${esc(row.stage)} ${timeLabel(row.start)}–${timeLabel(row.end)}</title></rect>`;
+        474;
+    svg += `<rect x="${x.toFixed(1)}" y="${20 + stage * 30}" width="${Math.max(1.5, w).toFixed(1)}" height="22" rx="4" fill="${SLEEP_STAGES[stage][2]}"><title>${esc(row.stage)} ${timeLabel(row.start)}–${timeLabel(row.end)}</title></rect>`;
   }
   SLEEP_STAGES.forEach(
     ([name], i) =>
-      (svg += `<text x="44" y="${34 + i * 28}" text-anchor="end">${name}</text>`),
+      (svg += `<text x="48" y="${35 + i * 30}" text-anchor="end">${name}</text>`),
   );
-  svg += `<text x="52" y="152">${timeLabel(new Date(start).toISOString())}</text><text x="492" y="152" text-anchor="end">${timeLabel(new Date(end).toISOString())}</text>`;
-  return `<div class="chart"><h3>Sleep stages · ${dateLabel(d.date)}</h3><p class="stamp">Native Garmin stage intervals in local time</p><svg viewBox="0 0 520 165" role="img" aria-label="Native sleep-stage intervals">${svg}</svg><details id="sleep-values"><summary>Recorded intervals (${p.length})</summary><div class="table-scroll"><table><thead><tr><th>Window</th><th>Stage</th></tr></thead><tbody>${p.map((r) => `<tr><td>${timeLabel(r.start)}–${timeLabel(r.end)}</td><td>${esc(r.stage)}</td></tr>`).join("")}</tbody></table></div></details></div>`;
+  svg += `<text x="58" y="164">${timeLabel(new Date(start).toISOString())}</text><text x="532" y="164" text-anchor="end">${timeLabel(new Date(end).toISOString())}</text>`;
+  return `<div class="chart"><h3>Sleep stages · ${dateLabel(d.date)}</h3><p class="stamp">Native Garmin stage intervals in local time</p><svg viewBox="0 0 560 176" role="img" aria-label="Native sleep-stage intervals">${svg}</svg><details id="sleep-values"><summary>Recorded intervals (${p.length})</summary><div class="table-scroll"><table><thead><tr><th>Window</th><th>Stage</th></tr></thead><tbody>${p.map((r) => `<tr><td>${timeLabel(r.start)}–${timeLabel(r.end)}</td><td>${esc(r.stage)}</td></tr>`).join("")}</tbody></table></div></details></div>`;
 }
 
 function nativeDateSelect(def) {
@@ -928,16 +964,16 @@ function factorRows(d) {
     ? `<div class="factor-panel"><h3>Garmin readiness factors</h3>${factors
         .map((f) => {
           const col = !numeric(f.value)
-            ? "#64748b"
+            ? "#6b665f"
             : f.value >= 75
-              ? "#059669"
+              ? "#1d6f42"
               : f.value >= 50
-                ? "#0284c7"
-                : "#d97706";
+                ? "#1e5aa8"
+                : "#b45309";
           return `<div class="factor" style="--accent:${col}"><div class="factor-head"><span>${esc(f.label)}</span><strong>${esc(words(f.status) || "Not recorded")}</strong></div>${numeric(f.value) ? `<div class="factor-rail"><i style="width:${Math.max(0, Math.min(100, f.value))}%"></i></div><small>Native rating ${num(f.value)}/100</small>` : ""}</div>`;
         })
         .join("")}<p class="stamp" style="margin-top:12px">Native Garmin factor ratings (not percentage weights).</p></div>`
-    : '<p class="empty">Factor detail has not been stored for this reading. Sync to retrieve available native factors.</p>';
+    : '<p class="empty">Factor detail has not been stored for this reading.</p>';
 }
 
 function loadFocus(d) {
@@ -958,7 +994,7 @@ function loadFocus(d) {
                 : v.value < v.min
                   ? `Below by ${Math.round(v.min - v.value)}`
                   : `Above by ${Math.round(v.value - v.max)}`;
-          return `<div class="factor" style="--accent:${["#0284c7", "#d97706", "#7c3aed"][i]}"><div class="factor-head"><span>${esc(v.label)}</span><strong>${num(v.value)} ${status ? "· " + status : ""}</strong></div><div class="factor-rail"><i style="width:${Math.min(100, (v.value / max) * 100)}%"></i></div><small>Native target ${num(v.min)}–${num(v.max)} · Garmin load units</small></div>`;
+          return `<div class="factor" style="--accent:${["#1e5aa8", "#b45309", "#4f46e5"][i]}"><div class="factor-head"><span>${esc(v.label)}</span><strong>${num(v.value)} ${status ? "· " + status : ""}</strong></div><div class="factor-rail"><i style="width:${Math.min(100, (v.value / max) * 100)}%"></i></div><small>Native target ${num(v.min)}–${num(v.max)} · Garmin load units</small></div>`;
         })
         .join("")}</div>`
     : '<p class="muted">No native load-focus breakdown stored for this date.</p>';
@@ -972,7 +1008,7 @@ function baselineBand(d) {
   const start = Math.min(low * 0.55, valid(value) ? value * 0.9 : low),
     end = Math.max(high * 1.4, valid(value) ? value * 1.1 : high);
   const position = (v) => ((v - start) / Math.max(1e-6, end - start)) * 100;
-  return `<div class="baseline"><p class="eyebrow" style="margin-bottom:4px">GARMIN BALANCED BASELINE</p><div class="baseline-rail"><span style="left:${position(low)}%;width:${position(high) - position(low)}%"></span>${valid(value) ? `<i style="left:${position(value)}%" aria-label="Seven-day average ${value} milliseconds"></i>` : ""}</div><p class="stamp">${num(low)}–${num(high)} ms balanced band · ${num(value)} ms 7-day average</p></div>`;
+  return `<div class="baseline"><p class="kicker">Garmin balanced baseline</p><div class="baseline-rail"><span style="left:${position(low)}%;width:${position(high) - position(low)}%"></span>${valid(value) ? `<i style="left:${position(value)}%" aria-label="Seven-day average ${value} milliseconds"></i>` : ""}</div><p class="stamp">${num(low)}–${num(high)} ms balanced band · ${num(value)} ms 7-day average</p></div>`;
 }
 
 function activityRows(items) {
@@ -999,7 +1035,7 @@ function details(def, view) {
   let body = baselineContextBanner(def);
 
   if (isHistory) {
-    body += `<div class="ranges" aria-label="History range">${[7, 28, 90].map((n) => `<button type="button" data-range="${n}" aria-pressed="${range === n}">${n} days</button>`).join("")}</div>${
+    body += `<div class="segments" aria-label="History range" style="margin-bottom:8px">${[7, 28, 90].map((n) => `<button type="button" data-range="${n}" aria-pressed="${range === n}">${n} days</button>`).join("")}</div>${
       def.text
         ? valueTable(
             calendarRows(def.field, def).filter(
@@ -1085,34 +1121,28 @@ function details(def, view) {
     if (!right) right = historyChart(def);
     const nativeMessage =
       def.id === "readiness" ? words(d?.watch?.readiness_message) : "";
-    const has3dDial = [
-      "readiness",
-      "body-battery",
-      "sleep",
-      "stress",
-      "steps",
-      "recovery",
-    ].includes(def.id);
 
-    const heroVisual = has3dDial
-      ? `<div id="metric-3d-dial" class="stage-3d dial-3d-shell" data-metric-id="${esc(def.id)}">
-          <div class="dial-3d-overlay">
-            <div class="metric-big">${esc(s.value)}</div>
-            <div class="dial-unit">${esc(def.unit || (def.duration ? "TIME ASLEEP" : "RECORDED"))}</div>
-          </div>
-          <span class="stage-hint">3D</span>
-        </div>`
-      : `<p class="eyebrow">${def.id === "hrv" ? "SEVEN-DAY OVERNIGHT AVERAGE" : esc(def.title)}</p><div class="metric-big ${def.text ? "text-value" : ""}">${esc(s.value)} <small>${esc(s.unit)}</small></div>`;
-
-    body += `<div class="detail-grid"><section class="instrument">${heroVisual}${def.status && !def.text ? `<div class="classification">${esc(words(d?.[def.status]) || "Status not recorded")}</div>` : ""}${nativeMessage ? `<p class="muted">${esc(nativeMessage)}</p>` : ""}<p class="stamp">${esc(stamp(d))}${d?.readiness_updated_at && def.id === "readiness" ? " · " + esc(d.readiness_updated_at.slice(11, 16)) : ""}</p><p class="detail-copy">${esc(def.info || "Native Garmin measurement.")}</p>${!d ? '<p class="empty">No reading returned in stored history. Missing does not mean zero.</p>' : ""}</section><section>${right}</section></div>${below}`;
+    body += `<div class="detail-grid">
+      <section class="instrument">
+        <p class="kicker">${esc(def.id === "hrv" ? "Seven-day overnight average" : def.title)}</p>
+        <div class="metric-big ${def.text ? "text-value" : ""}">${esc(s.value)}<small>${esc(s.unit)}</small></div>
+        ${pillarVisual(def, s)}
+        ${def.status && !def.text ? `<div class="classification">${esc(words(d?.[def.status]) || "Status not recorded")}</div>` : ""}
+        ${nativeMessage ? `<p class="muted">${esc(nativeMessage)}</p>` : ""}
+        <p class="stamp">${esc(stamp(d))}${d?.readiness_updated_at && def.id === "readiness" ? " · " + esc(d.readiness_updated_at.slice(11, 16)) : ""}</p>
+        <p class="detail-copy">${esc(def.info || "Native Garmin measurement.")}</p>
+        ${!d ? '<p class="empty">No reading returned in stored history. Missing does not mean zero.</p>' : ""}
+      </section>
+      <section>${right}</section>
+    </div>${below}`;
   }
 
   return `<div class="detail" style="--accent:${metricColor(def, s)}">
     <div class="detail-head">
-      <a class="back" href="#watch" aria-label="Back to overview">‹</a>
+      <a class="back" href="#watch" aria-label="Back to Today">‹</a>
       <h1 tabindex="-1">${esc(def.title)}</h1>
     </div>
-    <div class="detail-nav" aria-label="Metric pages">
+    <div class="segments detail-nav" aria-label="Metric views">
       <button type="button" data-view="overview" aria-pressed="${!isHistory}">Overview</button>
       <button type="button" data-view="history" aria-pressed="${isHistory}">History &amp; trends</button>
     </div>
@@ -1126,16 +1156,15 @@ function report(kind) {
     ? ["sleep", "hrv", "readiness", "recovery"]
     : ["body-battery", "stress", "steps", "intensity"];
   const items = ids
-    .map((id, i) => {
+    .map((id) => {
       const def = definition(id),
-        s = summary(def);
-      return `<a class="report-card" href="#metric/${id}/overview" style="--accent:${metricColor(def, s)}">
-        <div style="display:flex;justify-content:space-between;align-items:center">
-          <span class="report-number">0${i + 1} · ${esc(def.title.toUpperCase())}</span>
-          ${deltaBadge(def)}
-        </div>
-        <div class="report-value">${esc(s.value)} <small>${esc(s.unit)}</small></div>
-        <p class="muted" style="margin:0">${esc(s.sub)} · ${esc(s.date ? dateLabel(s.date) : "Not recorded")}</p>
+        s = summary(def),
+        b = baselines[id];
+      const delta = formatDeltaPhrase(def, b);
+      return `<a class="report-card" href="#metric/${id}/overview">
+        <span class="kicker" style="margin:0">${esc(def.title)}</span>
+        <div class="report-value">${esc(s.value)}<small>${esc(s.unit)}</small></div>
+        <p class="muted" style="margin:0">${esc(delta || s.sub)} · ${esc(s.date ? dateLabel(s.date) : "Not recorded")}</p>
       </a>`;
     })
     .join("");
@@ -1146,92 +1175,29 @@ function report(kind) {
   const topAction = brief?.top_actions?.[0];
 
   return `<div class="detail-head">
-      <a class="back" href="#watch" aria-label="Back to overview">‹</a>
-      <span class="eyebrow" style="margin:0">CIRQA DAILY BRIEF</span>
+      <a class="back" href="#watch" aria-label="Back to Today">‹</a>
+      <span class="kicker" style="margin:0">Daily summary</span>
     </div>
     <section class="report-header">
-      <h1 tabindex="-1">${morning ? "Morning brief" : "Evening check"}</h1>
-      <p class="muted">${esc(fullDateLabel(overview.today))} · Summary of your latest dated Garmin metrics and personal baselines.</p>
+      <h1 tabindex="-1">${morning ? "Morning summary" : "Evening check"}</h1>
+      <p class="muted">${esc(fullDateLabel(overview.today))} · Latest dated Garmin metrics compared against your rolling averages.</p>
     </section>
     <div class="report-grid">${items}</div>
     ${
       topAction
-        ? `<div class="card" style="margin-bottom:16px">
-            <p class="eyebrow">TOP FOCUS</p>
+        ? `<div class="card" style="margin-bottom:18px">
+            <p class="kicker">Main focus</p>
             <h2 style="margin-bottom:8px">${esc(topAction.title)}</h2>
-            <p class="muted" style="margin-bottom:12px">${esc(topAction.action)}</p>
-            <a class="insights-cta" href="/insights">Review all insights →</a>
+            <p style="margin-bottom:12px;color:var(--ink-soft)">${esc(topAction.action)}</p>
+            <a class="text-link" href="/insights">Review weekly patterns →</a>
           </div>`
         : ""
     }
-    ${!morning ? `<div class="card"><p class="eyebrow">TODAY'S RECORDED ACTIVITIES</p>${activityRows(todayActs)}</div>` : ""}
+    ${!morning ? `<div class="card"><p class="kicker">Recorded today</p>${activityRows(todayActs)}</div>` : ""}
     <div class="report-switch">
-      <a class="btn primary" href="#report/${morning ? "evening" : "morning"}">${morning ? "Evening check" : "Morning brief"} →</a>
-      <a class="btn" href="/insights">Open Insights &amp; Review</a>
+      <a class="btn primary" href="#report/${morning ? "evening" : "morning"}">${morning ? "Evening check" : "Morning summary"} →</a>
+      <a class="btn" href="/insights">Open Patterns &amp; Review</a>
     </div>`;
-}
-
-function mount3DScenes() {
-  const api3d = window.Cirqa3D;
-  if (!api3d) return;
-
-  const heroStage = $("hero-3d-stage");
-  if (heroStage) {
-    const sReady = summary(definition("readiness"));
-    const sSleep = summary(definition("sleep"));
-    const sBB = summary(definition("body-battery"));
-    const readyFrac = valid(sReady.number) ? sReady.number / 100 : 0;
-    const sleepFrac = valid(sSleep.number)
-      ? Math.min(1, sSleep.number / (8 * 3600))
-      : 0;
-    const bbFrac = valid(sBB.number) ? sBB.number / 100 : 0;
-    const coreColor =
-      brief?.state === "ready"
-        ? "#059669"
-        : brief?.state === "recover"
-          ? "#e11d48"
-          : "#0284c7";
-    api3d.mountVitalityRings(heroStage, {
-      coreColor,
-      rings: [
-        { fraction: readyFrac, color: readinessColor(sReady.number) },
-        { fraction: sleepFrac, color: "#6366f1" },
-        { fraction: bbFrac, color: "#0284c7" },
-      ],
-    });
-  }
-
-  const dialStage = $("metric-3d-dial");
-  if (dialStage) {
-    const def = definition(dialStage.dataset.metricId);
-    if (!def) return;
-    const s = summary(def);
-    if (def.id === "readiness") {
-      api3d.mountMetricDial(dialStage, {
-        fraction: valid(s.number) ? s.number / 100 : null,
-        segments: [
-          [0, 24, "#e11d48"],
-          [25, 49, "#d97706"],
-          [50, 74, "#059669"],
-          [75, 94, "#0284c7"],
-          [95, 100, "#7c3aed"],
-        ],
-      });
-    } else {
-      let frac = null;
-      if (def.unit === "/100" && valid(s.number)) frac = s.number / 100;
-      else if (def.id === "sleep" && valid(s.number))
-        frac = Math.min(1, s.number / (8 * 3600));
-      else if (def.id === "steps" && valid(s.number) && valid(s.day?.steps_goal) && s.day.steps_goal > 0)
-        frac = Math.min(1, s.number / s.day.steps_goal);
-      else if (def.id === "recovery" && valid(s.number))
-        frac = Math.min(1, s.number / 48);
-      api3d.mountMetricDial(dialStage, {
-        fraction: frac,
-        color: metricColor(def, s),
-      });
-    }
-  }
 }
 
 function bindInteractiveCharts() {
@@ -1314,14 +1280,11 @@ function render() {
         ? report(r.id)
         : home();
   bindInteractiveCharts();
-  mount3DScenes();
   opened.forEach((id) => {
     if ($(id)) $(id).open = true;
   });
   if (focusedId) $(focusedId)?.focus({ preventScroll: true });
 }
-
-window.addEventListener("cirqa3d-ready", () => mount3DScenes());
 
 function settings() {
   draft = structuredClone(prefs);
@@ -1398,6 +1361,12 @@ $("custom-form").onsubmit = (e) => {
 };
 
 $("content").addEventListener("click", (e) => {
+  const stripBtn = e.target.closest("[data-strip]");
+  if (stripBtn) {
+    stripMetric = stripBtn.dataset.strip;
+    render();
+    return;
+  }
   const retry = e.target.closest("[data-retry-day]");
   if (retry) {
     dayDetails.delete(retry.dataset.retryDay);
@@ -1431,7 +1400,7 @@ $("content").addEventListener(
   (e) => {
     if (
       route().page === "metric" &&
-      !e.target.closest("select,button,a,table,details,svg,canvas,.stage-3d")
+      !e.target.closest("select,button,a,table,details,svg")
     )
       touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY };
     else touchStart = null;
@@ -1481,10 +1450,8 @@ function syncStatus(s) {
   $("refresh").textContent = running
     ? "Syncing…"
     : s.busy
-      ? "Activity syncing…"
-      : "Sync now";
-  const dot = $("syncDot");
-  if (dot) dot.classList.toggle("busy", running || !!s.busy);
+      ? "Busy…"
+      : "Sync";
   const t = overview.last_sync?.finished_at;
   $("syncStatus").textContent = running
     ? "Updating from Garmin Connect…"

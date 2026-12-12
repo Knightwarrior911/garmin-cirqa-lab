@@ -7,7 +7,7 @@
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
     <title>CIRQA · Activities</title>
-    <meta name="theme-color" content="#f4f6f9" />
+    <meta name="theme-color" content="#faf9f6" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="CIRQA" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -21,29 +21,21 @@
     <main class="app-shell">
       <header class="topbar">
         <a class="brand" href="/">
-          <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24">
-              <path d="M12 3a9 9 0 1 0 9 9M12 7v5l3.5 2M19 3v4h4" />
-            </svg>
-          </span>
-          <span class="brand-text">
-            CIRQA<span>GARMIN BIOMETRIC DISPLAY</span>
-          </span>
+          <span class="brand-name">CIRQA</span>
+          <span class="brand-sub">Garmin Journal</span>
         </a>
         <nav class="app-nav" aria-label="Main navigation">
           <a href="/">
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                d="M12 3a9 9 0 1 0 9 9 9 9 0 0 0-9-9Zm0 4v5l3 2"
-              />
+              <path d="M12 3a9 9 0 1 0 9 9 9 9 0 0 0-9-9Zm0 4v5l3 2" />
             </svg>
-            Overview
+            Today
           </a>
           <a href="/insights">
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3 17l5-5 4 3 7-9m-4 0h4v4M3 21h18" />
+              <path d="M4 18V9m5 9V5m5 13v-6m5 6V3" />
             </svg>
-            Insights
+            Patterns
           </a>
           <a href="/activities" aria-current="page">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -53,17 +45,16 @@
           </a>
         </nav>
         <div class="header-actions">
-          <a href="/insights" class="btn btn-ghost">Review trends →</a>
+          <a href="/insights" class="btn btn-ghost">Patterns →</a>
         </div>
       </header>
 
       <section class="heading">
         <div>
-          <p class="eyebrow" id="kind">ACTIVITY HISTORY</p>
+          <p class="kicker" id="kind">Activity log</p>
           <h1 id="title">Your activities</h1>
           <p class="note" id="date">
-            Native Garmin recordings, heart-rate zones, streams and session
-            reflections.
+            Recorded sessions, heart-rate zones, streams and personal notes.
           </p>
         </div>
         <a
@@ -129,16 +120,12 @@
         </details>
         <div id="notices" class="note"></div>
 
-        <!-- Inline Session Reflection -->
         <section class="section card reflection-card" aria-labelledby="reflect-h">
-          <div class="sectionhead" style="margin: 0 0 12px">
+          <div class="sectionhead" style="margin: 0 0 14px">
             <div>
-              <p class="eyebrow" style="margin-bottom: 4px">
-                ACTIONABLE REFLECTION
-              </p>
               <h2 id="reflect-h">Effort, soreness &amp; notes</h2>
             </div>
-            <span id="reflection-saved" class="pill pill-neutral"
+            <span id="reflection-saved" class="tag tag-neutral"
               >Not rated yet</span
             >
           </div>
@@ -280,7 +267,7 @@
 
       <footer>
         Private activity history · Missing readings stay missing · Session
-        reflections survive Garmin syncs.
+        reflections persist across Garmin syncs.
       </footer>
     </main>
   </body>

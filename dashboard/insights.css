@@ -1,32 +1,4 @@
-/* Light-mode Insights & Review workspace styles layered on theme.css */
-
-h1,
-h2,
-h3,
-p {
-  margin-top: 0;
-}
-
-h1 {
-  font-size: 32px;
-  letter-spacing: -0.035em;
-  line-height: 1.1;
-  margin-bottom: 6px;
-  color: var(--ink);
-}
-
-h2 {
-  font-size: 19px;
-  letter-spacing: -0.02em;
-  margin-bottom: 4px;
-  color: var(--ink);
-}
-
-h3 {
-  font-size: 14.5px;
-  margin: 0;
-  color: var(--ink);
-}
+/* Editorial Light-Mode Patterns & Review */
 
 .insights-head {
   display: flex;
@@ -34,7 +6,17 @@ h3 {
   justify-content: space-between;
   gap: 18px;
   flex-wrap: wrap;
-  margin-bottom: 24px;
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 28px;
+}
+
+.insights-head h1 {
+  margin-bottom: 6px;
+}
+
+.insights-head .muted {
+  margin: 0;
 }
 
 .section {
@@ -50,262 +32,280 @@ h3 {
   margin-bottom: 16px;
 }
 
-/* Priority Insight Cards */
-.cards-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
+.section-bar h2 {
+  margin-bottom: 4px;
 }
 
-.insight-card {
-  position: relative;
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  padding: 20px;
-  box-shadow: var(--shadow-card);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.insight-card.priority-action {
-  border-color: #fecdd3;
-  background: linear-gradient(180deg, #fff8f9 0%, #ffffff 38%);
-}
-
-.insight-card.priority-watch {
-  border-color: #fde68a;
-  background: linear-gradient(180deg, #fffdf4 0%, #ffffff 38%);
-}
-
-.insight-card.priority-positive {
-  border-color: #a7f3d0;
-  background: linear-gradient(180deg, #f4fdf9 0%, #ffffff 38%);
-}
-
-.insight-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.insight-cat {
-  font-size: 10px;
-  font-weight: 740;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: var(--muted);
-}
-
-.insight-card h3 {
-  font-size: 16px;
-  line-height: 1.3;
-  letter-spacing: -0.015em;
-}
-
-.insight-detail {
-  font-size: 12.5px;
-  color: var(--ink-soft);
-  line-height: 1.55;
+.section-bar .muted {
   margin: 0;
 }
 
-.insight-action-box {
-  margin-top: auto;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  font-size: 12.5px;
-  line-height: 1.5;
+/* 1. Weekly Rhythm (Hero Visual Chart) */
+.rhythm-takeaway {
+  font-family: var(--font-serif);
+  font-size: 19px;
+  line-height: 1.45;
+  color: var(--ink);
+  margin: 0 0 22px;
+  padding: 14px 18px;
+  background: var(--bg);
+  border-left: 3px solid var(--cobalt);
+  border-radius: 0 10px 10px 0;
+}
+
+.rhythm-bars {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 14px;
+  align-items: end;
+  padding-top: 8px;
+}
+
+.rhythm-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.rhythm-val {
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.rhythm-bar-slot {
+  width: 100%;
+  height: 132px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 1px;
+}
+
+.rhythm-bar-fill {
+  width: 100%;
+  max-width: 48px;
+  border-radius: 8px 8px 2px 2px;
+  background: #cbd5e1;
+  min-height: 6px;
+  transition: height 0.2s ease;
+}
+
+.rhythm-col.is-best .rhythm-bar-fill {
+  background: var(--forest);
+}
+
+.rhythm-col.is-best .rhythm-val {
+  color: var(--forest);
+}
+
+.rhythm-col.is-worst .rhythm-bar-fill {
+  background: var(--amber);
+}
+
+.rhythm-col.is-worst .rhythm-val {
+  color: var(--amber);
+}
+
+.rhythm-col.is-mid .rhythm-bar-fill {
+  background: var(--cobalt);
+  opacity: 0.72;
+}
+
+.rhythm-day {
+  font-size: 14px;
+  font-weight: 650;
   color: var(--ink);
 }
 
-.insight-action-box strong {
-  display: block;
-  font-size: 10px;
-  font-weight: 740;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--cyan);
-  margin-bottom: 3px;
+.rhythm-meta {
+  font-size: 13px;
+  color: var(--muted);
 }
 
-.insight-link {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--emerald);
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-top: 2px;
+/* 2. Editorial Findings List */
+.findings-list {
+  display: grid;
 }
 
-.insight-link:hover {
+.finding-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 18px;
+  align-items: start;
+  padding: 18px 0 18px 18px;
+  border-left: 3px solid var(--border-strong);
+  border-bottom: 1px solid var(--border);
+}
+
+.finding-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 6px;
+}
+
+.finding-row.priority-action {
+  border-left-color: var(--crimson);
+}
+
+.finding-row.priority-watch {
+  border-left-color: var(--amber);
+}
+
+.finding-row.priority-positive {
+  border-left-color: var(--forest);
+}
+
+.finding-kicker {
+  font-size: 13px;
+  font-weight: 650;
+  margin-bottom: 4px;
+  color: var(--muted);
+}
+
+.finding-row.priority-action .finding-kicker {
+  color: var(--crimson);
+}
+
+.finding-row.priority-watch .finding-kicker {
+  color: var(--amber);
+}
+
+.finding-row.priority-positive .finding-kicker {
+  color: var(--forest);
+}
+
+.finding-row h3 {
+  font-family: var(--font-serif);
+  font-size: 19px;
+  font-weight: 600;
+  margin: 0 0 6px;
+}
+
+.finding-detail {
+  font-size: 14.5px;
+  color: var(--ink-soft);
+  margin: 0 0 8px;
+  line-height: 1.55;
+}
+
+.finding-action {
+  font-size: 14.5px;
+  color: var(--ink);
+  font-weight: 550;
+  margin: 0;
+  line-height: 1.5;
+}
+
+.finding-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.finding-link {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--cobalt);
+  white-space: nowrap;
+}
+
+.finding-link:hover {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
 
-/* 3D Biometric Terrain Studio */
-.terrain-tools {
+/* 3. Clean Period Comparison Table */
+.comparison-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 32px;
+}
+
+.comp-row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 15px 0;
+  border-bottom: 1px solid var(--border);
 }
 
-.terrain-stage {
-  height: 310px;
-  width: 100%;
+.comp-row:hover .comp-name {
+  color: var(--cobalt);
 }
 
-.terrain-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  margin-top: 12px;
-  font-size: 11.5px;
-  color: var(--muted);
-}
-
-.terrain-legend span {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
+.comp-name {
+  font-size: 15px;
   font-weight: 600;
-}
-
-.terrain-legend i {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  display: inline-block;
-}
-
-/* Period Scorecard */
-.scorecard-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.score-tile {
-  padding: 17px 18px;
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-card);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  transition: border-color 0.14s ease, box-shadow 0.14s ease, transform 0.12s ease;
-}
-
-.score-tile:hover {
-  border-color: var(--border-strong);
-  box-shadow: var(--shadow-hover);
-  transform: translateY(-1px);
-}
-
-.score-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.score-label {
-  font-size: 11.5px;
-  font-weight: 660;
-  color: var(--muted);
-}
-
-.score-val {
-  font-size: 26px;
-  font-weight: 780;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.1;
   color: var(--ink);
-}
-
-.score-val small {
-  font-size: 11.5px;
-  color: var(--muted);
-  font-weight: 500;
-  margin-left: 2px;
-}
-
-.score-bars {
-  display: grid;
-  gap: 5px;
-  margin: 2px 0;
-}
-
-.score-bar-row {
-  display: grid;
-  grid-template-columns: 36px 1fr;
-  align-items: center;
-  gap: 7px;
-  font-size: 10px;
-  color: var(--muted);
-}
-
-.score-bar-track {
-  height: 6px;
-  border-radius: 99px;
-  background: var(--surface-3);
-  overflow: hidden;
-}
-
-.score-bar-track i {
   display: block;
-  height: 100%;
-  border-radius: 99px;
 }
 
-.score-bar-cur {
-  background: var(--emerald);
-}
-
-.score-bar-prev {
-  background: #cbd5e1;
-}
-
-.score-foot {
-  font-size: 11px;
+.comp-sub {
+  font-size: 13px;
   color: var(--muted);
-  display: flex;
-  justify-content: space-between;
-  gap: 6px;
-  font-variant-numeric: tabular-nums;
+  display: block;
+  margin-top: 2px;
 }
 
-/* Correlation Explorer */
+.comp-right {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.comp-val {
+  font-size: 20px;
+  font-weight: 720;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  display: block;
+}
+
+.comp-delta {
+  font-size: 13.5px;
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  display: block;
+  margin-top: 1px;
+}
+
+.comp-delta.positive {
+  color: var(--forest);
+}
+
+.comp-delta.caution {
+  color: var(--amber);
+}
+
+/* 4. Dual-Metric Explorer */
 .preset-bar {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
-  margin-bottom: 14px;
+  gap: 8px;
+  margin-bottom: 16px;
 }
 
 .preset-btn {
-  padding: 6px 13px;
-  font-size: 12px;
-  border-radius: 999px;
-  background: var(--surface-2);
+  padding: 7px 14px;
+  font-size: 13.5px;
+  border-radius: 8px;
+  background: var(--bg);
   border: 1px solid var(--border);
   color: var(--ink-soft);
-  box-shadow: none;
 }
 
 .preset-btn:hover,
 .preset-btn[aria-pressed="true"] {
-  background: #f0f9ff;
-  border-color: #7dd3fc;
-  color: #0369a1;
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #ffffff;
 }
 
 .explorer-controls {
@@ -316,7 +316,7 @@ h3 {
 }
 
 .explorer-controls label {
-  font-size: 11.5px;
+  font-size: 13.5px;
   color: var(--muted);
   display: grid;
   gap: 6px;
@@ -325,39 +325,39 @@ h3 {
 .dot-label {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  font-weight: 660;
+  gap: 7px;
+  font-weight: 620;
+  color: var(--ink);
 }
 
 .dot-a,
 .dot-b {
-  width: 9px;
-  height: 9px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   display: inline-block;
 }
 
 .dot-a {
-  background: #059669;
+  background: var(--forest);
 }
 
 .dot-b {
-  background: #0284c7;
+  background: var(--cobalt);
 }
 
 .explorer-readout {
-  font-size: 12px;
-  font-weight: 640;
+  font-size: 14px;
+  font-weight: 620;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
   padding: 6px 13px;
-  border-radius: 999px;
+  border-radius: 8px;
   background: var(--surface-2);
-  border: 1px solid var(--border);
-  min-height: 30px;
+  min-height: 32px;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 
@@ -369,99 +369,27 @@ h3 {
 }
 
 .svg-wrap text {
-  font-size: 10.5px;
+  font-size: 12px;
   fill: var(--muted);
   font-variant-numeric: tabular-nums;
 }
 
-/* Weekly Rhythm (Day-of-Week Heatmap) */
-.rhythm-grid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.rhythm-cell {
-  border-radius: 15px;
-  padding: 15px 12px;
-  border: 1px solid var(--border);
-  background: var(--surface-2);
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.rhythm-cell.best {
-  border-color: #a7f3d0;
-  background: #ecfdf5;
-}
-
-.rhythm-cell.worst {
-  border-color: #fde68a;
-  background: #fffbeb;
-}
-
-.rhythm-day {
-  font-size: 11px;
-  font-weight: 740;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.rhythm-val {
-  font-size: 20px;
-  font-weight: 780;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-  color: var(--ink);
-}
-
-.rhythm-bar {
-  height: 6px;
-  border-radius: 99px;
-  background: rgba(15, 23, 42, 0.08);
-  overflow: hidden;
-  margin-top: 2px;
-}
-
-.rhythm-bar i {
-  display: block;
-  height: 100%;
-  border-radius: 99px;
-  background: var(--cyan);
-}
-
-.rhythm-cell.best .rhythm-bar i {
-  background: var(--emerald);
-}
-
-.rhythm-cell.worst .rhythm-bar i {
-  background: var(--amber);
-}
-
-.rhythm-meta {
-  font-size: 10.5px;
-  color: var(--muted);
-}
-
-/* Training Load & Sport Mix Layout */
+/* 5. Load & Activity Mix */
 .load-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.95fr);
-  gap: 18px;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.9fr);
+  gap: 20px;
   align-items: start;
 }
 
 .load-focus-box {
-  margin-top: 18px;
+  margin-top: 20px;
   padding-top: 18px;
   border-top: 1px solid var(--border);
 }
 
 .lf-row {
-  padding: 10px 0;
+  padding: 11px 0;
   border-bottom: 1px solid var(--border);
 }
 
@@ -474,15 +402,16 @@ h3 {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  font-size: 12.5px;
-  margin-bottom: 6px;
+  font-size: 14px;
+  margin-bottom: 7px;
+  flex-wrap: wrap;
 }
 
 .lf-track {
   position: relative;
-  height: 9px;
+  height: 10px;
   border-radius: 99px;
-  background: var(--surface-3);
+  background: var(--surface-2);
   overflow: hidden;
 }
 
@@ -490,9 +419,9 @@ h3 {
   position: absolute;
   top: 0;
   bottom: 0;
-  background: rgba(15, 23, 42, 0.08);
-  border-left: 1.5px solid rgba(15, 23, 42, 0.35);
-  border-right: 1.5px solid rgba(15, 23, 42, 0.35);
+  background: rgba(26, 25, 23, 0.08);
+  border-left: 1.5px solid #736f68;
+  border-right: 1.5px solid #736f68;
 }
 
 .lf-fill {
@@ -502,9 +431,8 @@ h3 {
   z-index: 1;
 }
 
-/* Sport Mix */
 .sport-row {
-  padding: 11px 0;
+  padding: 12px 0;
   border-bottom: 1px solid var(--border);
   display: grid;
   gap: 6px;
@@ -522,12 +450,12 @@ h3 {
 }
 
 .sport-head strong {
-  font-size: 13.5px;
+  font-size: 15px;
   color: var(--ink);
 }
 
 .sport-head span {
-  font-size: 12px;
+  font-size: 14px;
   color: var(--ink-soft);
   font-variant-numeric: tabular-nums;
 }
@@ -535,7 +463,7 @@ h3 {
 .sport-bar {
   height: 7px;
   border-radius: 99px;
-  background: var(--surface-3);
+  background: var(--surface-2);
   overflow: hidden;
 }
 
@@ -543,21 +471,20 @@ h3 {
   display: block;
   height: 100%;
   border-radius: 99px;
-  background: linear-gradient(90deg, #0284c7, #059669);
+  background: var(--cobalt);
 }
 
 .sport-meta {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
 }
 
-/* Recent sessions list inside Activity Mix */
 .recent-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 10px 0;
+  gap: 12px;
+  padding: 11px 0;
   border-bottom: 1px solid var(--border);
 }
 
@@ -566,24 +493,24 @@ h3 {
 }
 
 .recent-item a {
-  font-size: 13px;
-  font-weight: 640;
+  font-size: 14.5px;
+  font-weight: 600;
   display: block;
   color: var(--ink);
 }
 
 .recent-item a:hover {
-  color: var(--cyan);
+  color: var(--cobalt);
 }
 
 .recent-item small {
   display: block;
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
   margin-top: 2px;
 }
 
-/* Feedback Dialog Form */
+/* Dialog form */
 .form-stack {
   display: grid;
   gap: 14px;
@@ -593,8 +520,8 @@ h3 {
 .form-stack label {
   display: grid;
   gap: 6px;
-  font-size: 12px;
-  color: var(--muted);
+  font-size: 13.5px;
+  color: var(--ink-soft);
 }
 
 .form-two {
@@ -604,8 +531,8 @@ h3 {
 }
 
 .form-msg {
-  font-size: 12px;
-  color: var(--cyan);
+  font-size: 13.5px;
+  color: var(--cobalt);
   margin: 0;
 }
 
@@ -613,41 +540,41 @@ h3 {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
-  margin-top: 4px;
+  margin-top: 6px;
 }
 
-@media (max-width: 1020px) {
-  .scorecard-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .load-layout {
+@media (max-width: 900px) {
+  .load-layout,
+  .comparison-list {
     grid-template-columns: 1fr;
   }
 }
 
-@media (max-width: 760px) {
-  .cards-grid,
-  .explorer-controls {
+@media (max-width: 680px) {
+  .explorer-controls,
+  .finding-row {
     grid-template-columns: 1fr;
   }
 
-  .terrain-stage {
-    height: 250px;
+  .finding-side {
+    flex-direction: row;
+    align-items: center;
   }
 
-  .rhythm-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 520px) {
-  .scorecard-grid {
-    grid-template-columns: 1fr;
+  .rhythm-bars {
+    gap: 6px;
   }
 
-  .rhythm-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .rhythm-val {
+    font-size: 12.5px;
+  }
+
+  .rhythm-day {
+    font-size: 13px;
+  }
+
+  .rhythm-meta {
+    font-size: 11.5px;
   }
 
   .form-two {

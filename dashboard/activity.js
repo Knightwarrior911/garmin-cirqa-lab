@@ -40,12 +40,12 @@ function dateLabel(value) {
     : "Date unavailable";
 }
 const colors = [
-  "#e11d48",
-  "#0284c7",
-  "#059669",
-  "#d97706",
-  "#6366f1",
-  "#0d9488",
+  "#b91c1c",
+  "#1e5aa8",
+  "#1d6f42",
+  "#b45309",
+  "#4f46e5",
+  "#0f766e",
 ];
 let activities = [],
   current = null,
@@ -211,17 +211,17 @@ function history() {
                 ? "≈"
                 : "•";
         const rpePill = valid(a.feedback?.rpe)
-          ? `<span class="pill pill-cyan">RPE ${num(a.feedback.rpe, 1)}</span>`
+          ? `<span class="tag tag-cobalt">RPE ${num(a.feedback.rpe, 1)}</span>`
           : "";
         const loadPill = valid(a.training_load)
-          ? `<span class="pill pill-neutral">Load ${num(a.training_load)}</span>`
+          ? `<span class="tag tag-neutral">Load ${num(a.training_load)}</span>`
           : "";
         return `<a class="history-row" href="/activity?id=${encodeURIComponent(a.activity_id)}">
           <div class="when"><small>${esc(dateLabel(a.start_local || a.start_iso))}</small></div>
           <div class="session-name">
             <span class="sport-mark ${b}" aria-hidden="true">${glyph}</span>
             <span>
-              ${esc(a.name || words(a.type))}
+              <span class="session-title">${esc(a.name || words(a.type))}</span>
               <span class="session-badges">${loadPill}${rpePill}</span>
               <small>${esc(words(a.type))} · ${duration(a.duration_s)}${valid(a.distance_m) && a.distance_m > 0 ? " · " + num(a.distance_m / 1000, 2) + " km" : ""}</small>
             </span>
@@ -611,10 +611,10 @@ function renderReflection(fb) {
   form.notes.value = fb?.notes || "";
   const badge = $("reflection-saved");
   if (valid(fb?.rpe) || valid(fb?.soreness) || fb?.notes) {
-    badge.className = "pill pill-positive";
+    badge.className = "tag tag-positive";
     badge.textContent = valid(fb?.rpe) ? `RPE ${num(fb.rpe, 1)} saved` : "Reflection saved";
   } else {
-    badge.className = "pill pill-neutral";
+    badge.className = "tag tag-neutral";
     badge.textContent = "Not rated yet";
   }
   $("reflection-msg").textContent = "";

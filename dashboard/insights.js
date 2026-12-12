@@ -24,10 +24,11 @@ const fmtHours = (h) => {
   const mins = Math.round(h * 60);
   return `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, "0")}m`;
 };
+const fmtHoursShort = (h) => (numeric(h) ? `${h.toFixed(1)}h` : "—");
 
 const SERIES_METRICS = [
   { key: "sleep_h", label: "Sleep duration", unit: "h", fmt: (v) => fmtHours(v) },
-  { key: "readiness", label: "Training readiness", unit: "/100", fmt: (v) => `${num(v)}/100` },
+  { key: "readiness", label: "Readiness", unit: "/100", fmt: (v) => `${num(v)}/100` },
   { key: "hrv", label: "Overnight HRV", unit: "ms", fmt: (v) => `${num(v)} ms` },
   { key: "resting_hr", label: "Resting heart rate", unit: "bpm", fmt: (v) => `${num(v)} bpm` },
   { key: "sleep_score", label: "Sleep score", unit: "/100", fmt: (v) => `${num(v)}/100` },
@@ -53,7 +54,6 @@ let rhythmKey = "sleep_h";
 let metricA = "sleep_h";
 let metricB = "readiness";
 let payload = null;
-let terrainCtrl = null;
 
 async function api(url, options) {
   const res = await fetch(url, options);
@@ -67,6 +67,130 @@ async function api(url, options) {
   return data;
 }
 
+function renderRhythm() {
+  const wp = payload?.weekday_patterns;
+  if (!wp) return;
+  $("rhythm-sub").textContent =
+    `Your average by day of the week across the last ${wp.window_days} days.`;
+  document.querySelectorAll("[data-rhythm]").forEach((btn) => {
+    btn.setAttribute("aria-pressed", String(btn.dataset.rhythm === rhythmKey));
+  });
+
+  const cfg = {
+    sleep_h: {
+      name: "sleep",
+      fmt: (v) => fmtHoursShort(v),
+      longFmt: (v) => fmtHours(v),
+      higherGood: true,
+      countKey: "sleep_n",
+      unitWord: "hours",
+    },
+    readiness: {
+      name: "readiness",
+      fmt: (v) => `${num(v)}`,
+      longFmt: (v) => `${num(v)}/100`,
+      higherGood: true,
+      countKey: "readiness_n",
+      unitWord: "points",
+    },
+    stress: {
+      name: "stress",
+      fmt: (v) => `${num(v)}`,
+      longFmt: (v) => `${num(v)}/100`,
+      higherGood: false,
+      countKey: "stress_n",
+      unitWord: "points",
+    },
+    steps: {
+      name: "steps",
+      fmt: (v) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : num(v)),
+      longFmt: (v) => `${num(v)} steps`,
+      higherGood: true,
+      countKey: "steps_n",
+      unitWord: "steps",
+    },
+    load_avg: {
+      name: "training load",
+      fmt: (v) => `${num(v)}`,
+      longFmt: (v) => `${num(v)} load`,
+      higherGood: null,
+      countKey: "sessions",
+      unitWord: "load",
+    },
+  }[rhythmKey];
+
+  const validDays = wp.days.filter((d) => numeric(d[rhythmKey]));
+  const vals = validDays.map((d) => d[rhythmKey]);
+  const minV = vals.length ? Math.min(...vals) : 0;
+  const maxV = vals.length ? Math.max(...vals) : 1;
+
+  let bestDay = null,
+    worstDay = null;
+  if (validDays.length >= 3 && maxV > minV) {
+    bestDay =
+      cfg.higherGood === false
+        ? validDays.reduce((a, b) => (b[rhythmKey] < a[rhythmKey] ? b : a))
+        : validDays.reduce((a, b) => (b[rhythmKey] > a[rhythmKey] ? b : a));
+    worstDay =
+      cfg.higherGood === false
+        ? validDays.reduce((a, b) => (b[rhythmKey] > a[rhythmKey] ? b : a))
+        : validDays.reduce((a, b) => (b[rhythmKey] < a[rhythmKey] ? b : a));
+  }
+
+  // Plain-English takeaway sentence
+  if (bestDay && worstDay) {
+    if (rhythmKey === "sleep_h") {
+      const gapMins = Math.round((bestDay.sleep_h - worstDay.sleep_h) * 60);
+      $("rhythm-takeaway").textContent =
+        `You sleep longest on ${bestDay.label} (${cfg.longFmt(bestDay.sleep_h)}) and shortest on ${worstDay.label} (${cfg.longFmt(worstDay.sleep_h)}) — a ${fmtHours(gapMins / 60)} swing across the week.`;
+    } else if (rhythmKey === "stress") {
+      $("rhythm-takeaway").textContent =
+        `Calmest on ${bestDay.label} (${cfg.longFmt(bestDay.stress)}) and highest daytime stress on ${worstDay.label} (${cfg.longFmt(worstDay.stress)}).`;
+    } else if (rhythmKey === "load_avg") {
+      $("rhythm-takeaway").textContent =
+        `Heaviest training days are ${bestDay.label} (${cfg.longFmt(bestDay.load_avg)} avg) and lightest are ${worstDay.label} (${cfg.longFmt(worstDay.load_avg)} avg).`;
+    } else {
+      $("rhythm-takeaway").textContent =
+        `Strongest ${cfg.name} on ${bestDay.label} (${cfg.longFmt(bestDay[rhythmKey])}) and lowest on ${worstDay.label} (${cfg.longFmt(worstDay[rhythmKey])}).`;
+    }
+    $("rhythm-takeaway").hidden = false;
+  } else {
+    $("rhythm-takeaway").hidden = true;
+  }
+
+  const floor = rhythmKey === "sleep_h" ? Math.max(0, minV - 1.5) : 0;
+  $("rhythm-chart").innerHTML = wp.days
+    .map((d) => {
+      const v = d[rhythmKey];
+      const pct = numeric(v)
+        ? Math.max(12, ((v - floor) / Math.max(1e-6, maxV - floor)) * 100)
+        : 0;
+      const cls =
+        !numeric(v)
+          ? ""
+          : bestDay && d.weekday === bestDay.weekday && cfg.higherGood !== null
+            ? "is-best"
+            : worstDay &&
+                d.weekday === worstDay.weekday &&
+                cfg.higherGood !== null
+              ? "is-worst"
+              : "is-mid";
+      const meta =
+        rhythmKey === "load_avg"
+          ? `${d.sessions}×`
+          : `${d[cfg.countKey] || 0}d`;
+      return `<div class="rhythm-col ${cls}">
+        <span class="rhythm-val">${numeric(v) ? esc(cfg.fmt(v)) : "—"}</span>
+        <div class="rhythm-bar-slot">
+          <div class="rhythm-bar-fill" style="height:${numeric(v) ? Math.round((pct / 100) * 124) : 4}px"></div>
+        </div>
+        <span class="rhythm-day">${esc(d.label)}</span>
+        <span class="rhythm-meta">${esc(meta)}</span>
+      </div>`;
+    })
+    .join("");
+}
+
 function renderCards() {
   const cards = payload?.cards || [];
   const counts = {
@@ -77,7 +201,7 @@ function renderCards() {
   };
   const labels = [
     ["all", `All (${counts.all})`],
-    ["action", `Act now (${counts.action})`],
+    ["action", `Action (${counts.action})`],
     ["watch", `Watch (${counts.watch})`],
     ["positive", `Strong (${counts.positive})`],
   ];
@@ -92,43 +216,32 @@ function renderCards() {
     cardFilter === "all" ? cards : cards.filter((c) => c.priority === cardFilter);
 
   if (!shown.length) {
-    $("cards-grid").innerHTML =
-      '<p class="empty">No insights in this filter for the current window.</p>';
+    $("cards-list").innerHTML =
+      '<p class="empty">Nothing flagged in this category for the selected window.</p>';
     return;
   }
 
-  $("cards-grid").innerHTML = shown
+  const labelFor = (p) =>
+    p === "action" ? "Action needed" : p === "positive" ? "Working well" : "Worth watching";
+
+  $("cards-list").innerHTML = shown
     .map((c) => {
-      const pillTone =
-        c.priority === "action"
-          ? "pill-action"
-          : c.priority === "positive"
-            ? "pill-positive"
-            : "pill-caution";
-      const badgeLabel =
-        c.metric_badge ||
-        (c.priority === "action"
-          ? "Act now"
-          : c.priority === "positive"
-            ? "Strong"
-            : "Watch");
       const linkHtml = c.metric_id
-        ? `<a class="insight-link" href="/#metric/${encodeURIComponent(c.metric_id)}/overview">Inspect ${esc(c.category.toLowerCase())} →</a>`
+        ? `<a class="finding-link" href="/#metric/${encodeURIComponent(c.metric_id)}/overview">Inspect →</a>`
         : c.category === "Session reflection"
-          ? `<button type="button" class="btn-ghost" data-open-feedback style="width:fit-content;padding:6px 12px;font-size:12px">Rate a session →</button>`
+          ? `<button type="button" class="btn-ghost" data-open-feedback>Rate session →</button>`
           : "";
-      return `<article class="insight-card priority-${esc(c.priority)}">
-        <div class="insight-top">
-          <span class="insight-cat">${esc(c.category)}</span>
-          <span class="pill ${pillTone}">${esc(badgeLabel)}</span>
+      return `<article class="finding-row priority-${esc(c.priority)}">
+        <div>
+          <div class="finding-kicker">${esc(labelFor(c.priority))} · ${esc(c.category)}</div>
+          <h3>${esc(c.title)}</h3>
+          <p class="finding-detail">${esc(c.detail)}</p>
+          <p class="finding-action">${esc(c.action)}</p>
         </div>
-        <h3>${esc(c.title)}</h3>
-        <p class="insight-detail">${esc(c.detail)}</p>
-        <div class="insight-action-box">
-          <strong>Suggested action</strong>
-          ${esc(c.action)}
+        <div class="finding-side">
+          ${c.metric_badge ? `<span class="tag tag-${c.priority === "action" ? "action" : c.priority === "positive" ? "positive" : "caution"}">${esc(c.metric_badge)}</span>` : ""}
+          ${linkHtml}
         </div>
-        ${linkHtml}
       </article>`;
     })
     .join("");
@@ -146,7 +259,7 @@ function fmtCompDelta(item) {
   const sign = item.change > 0 ? "+" : "";
   if (item.key === "sleep_seconds") {
     const m = Math.round(item.change * 60);
-    return `${m > 0 ? "+" : ""}${m}m`;
+    return `${m > 0 ? "+" : ""}${m} min`;
   }
   if (item.key === "steps") return `${sign}${Math.round(item.change).toLocaleString()}`;
   const d = Math.abs(item.change) < 10 && item.change % 1 !== 0 ? 1 : 0;
@@ -157,37 +270,20 @@ function renderScorecard() {
   const comp = payload?.comparisons;
   if (!comp) return;
   $("comparison-dates").textContent =
-    `${dateLabel(comp.current_start)}–${dateLabel(comp.current_end)} vs prior ${comp.period} days (${dateLabel(comp.previous_start)}–${dateLabel(comp.previous_end)}) · Today excluded for fair comparison`;
+    `${dateLabel(comp.current_start)}–${dateLabel(comp.current_end)} compared with ${dateLabel(comp.previous_start)}–${dateLabel(comp.previous_end)} (today excluded).`;
 
-  $("scorecard-grid").innerHTML = comp.items
+  $("scorecard-table").innerHTML = comp.items
     .map((item) => {
       const deltaTxt = fmtCompDelta(item);
-      const pillTone =
-        item.tone === "positive"
-          ? "pill-positive"
-          : item.tone === "caution"
-            ? "pill-caution"
-            : "pill-neutral";
-      const cur = numeric(item.current) ? item.current : 0;
-      const prev = numeric(item.previous) ? item.previous : 0;
-      const top = Math.max(cur, prev, 1);
-      const curW = numeric(item.current) ? Math.max(4, (cur / top) * 100) : 0;
-      const prevW = numeric(item.previous) ? Math.max(4, (prev / top) * 100) : 0;
       const unitShown = item.key === "sleep_seconds" ? "" : item.unit;
-
-      return `<a class="score-tile" href="/#metric/${encodeURIComponent(item.metric_id)}/history">
-        <div class="score-top">
-          <span class="score-label">${esc(item.label)}</span>
-          ${deltaTxt ? `<span class="pill ${pillTone}">${esc(deltaTxt)}</span>` : '<span class="pill pill-neutral">Low cov.</span>'}
+      return `<a class="comp-row" href="/#metric/${encodeURIComponent(item.metric_id)}/history">
+        <div>
+          <span class="comp-name">${esc(item.label)}</span>
+          <span class="comp-sub">Prior: ${esc(fmtCompValue(item, item.previous))}${unitShown ? " " + esc(unitShown) : ""} · ${item.current_count}/${item.expected} days</span>
         </div>
-        <div class="score-val">${esc(fmtCompValue(item, item.current))}<small>${esc(unitShown)}</small></div>
-        <div class="score-bars">
-          <div class="score-bar-row"><span>Now</span><div class="score-bar-track"><i class="score-bar-cur" style="width:${curW.toFixed(1)}%"></i></div></div>
-          <div class="score-bar-row"><span>Prior</span><div class="score-bar-track"><i class="score-bar-prev" style="width:${prevW.toFixed(1)}%"></i></div></div>
-        </div>
-        <div class="score-foot">
-          <span>Prior: ${esc(fmtCompValue(item, item.previous))}</span>
-          <span>${item.current_count}/${item.expected}</span>
+        <div class="comp-right">
+          <span class="comp-val">${esc(fmtCompValue(item, item.current))}${unitShown ? " " + esc(unitShown) : ""}</span>
+          <span class="comp-delta ${esc(item.tone || "")}">${deltaTxt ? esc(deltaTxt) : "Low coverage"}</span>
         </div>
       </a>`;
     })
@@ -223,11 +319,11 @@ function renderExplorer() {
   }
 
   const W = 760,
-    H = 250,
-    L = 48,
-    R = 712,
-    T = 20,
-    B = 208;
+    H = 264,
+    L = 52,
+    R = 708,
+    T = 22,
+    B = 220;
   const X = (i) => L + (i * (R - L)) / Math.max(1, series.length - 1);
 
   const bounds = (vals, unit) => {
@@ -258,7 +354,7 @@ function renderExplorer() {
         y = Yfn(v).toFixed(1);
       d += `${prev ? "L" : "M"}${x} ${y}`;
       if (series.length <= 35) {
-        dots += `<circle cx="${x}" cy="${y}" r="2.6" fill="currentColor"/>`;
+        dots += `<circle cx="${x}" cy="${y}" r="3" fill="currentColor" stroke="#ffffff" stroke-width="1.2"/>`;
       }
       prev = true;
     });
@@ -271,11 +367,11 @@ function renderExplorer() {
   let grid = "";
   [0, 0.5, 1].forEach((f) => {
     const y = B - f * (B - T);
-    grid += `<path d="M${L} ${y.toFixed(1)}H${R}" stroke="rgba(15,23,42,0.08)"/>`;
+    grid += `<path d="M${L} ${y.toFixed(1)}H${R}" stroke="#e7e5e0"/>`;
     if (valsA.length)
-      grid += `<text x="${L - 8}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" fill="#059669" font-weight="600">${num(loA + f * (hiA - loA), 1)}</text>`;
+      grid += `<text x="${L - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#1d6f42" font-weight="600">${num(loA + f * (hiA - loA), 1)}</text>`;
     if (valsB.length)
-      grid += `<text x="${R + 8}" y="${(y + 3.5).toFixed(1)}" text-anchor="start" fill="#0284c7" font-weight="600">${num(loB + f * (hiB - loB), 1)}</text>`;
+      grid += `<text x="${R + 8}" y="${(y + 4).toFixed(1)}" text-anchor="start" fill="#1e5aa8" font-weight="600">${num(loB + f * (hiB - loB), 1)}</text>`;
   });
 
   const tickCount = Math.min(6, series.length);
@@ -289,11 +385,11 @@ function renderExplorer() {
 
   $("explorer-chart").innerHTML = `<svg id="explorer-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(specA.label)} compared with ${esc(specB.label)}">
     ${grid}
-    <g style="color:#059669"><path d="${pathA.d}" fill="none" stroke="#059669" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>${pathA.dots}</g>
-    <g style="color:#0284c7"><path d="${pathB.d}" fill="none" stroke="#0284c7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>${pathB.dots}</g>
-    <line id="exp-line" x1="0" y1="${T}" x2="0" y2="${B}" stroke="rgba(15,23,42,0.35)" stroke-dasharray="3 3" visibility="hidden"/>
-    <circle id="exp-dot-a" cx="0" cy="0" r="5.5" fill="#059669" stroke="#ffffff" stroke-width="2" visibility="hidden"/>
-    <circle id="exp-dot-b" cx="0" cy="0" r="5.5" fill="#0284c7" stroke="#ffffff" stroke-width="2" visibility="hidden"/>
+    <g style="color:#1d6f42"><path d="${pathA.d}" fill="none" stroke="#1d6f42" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>${pathA.dots}</g>
+    <g style="color:#1e5aa8"><path d="${pathB.d}" fill="none" stroke="#1e5aa8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>${pathB.dots}</g>
+    <line id="exp-line" x1="0" y1="${T}" x2="0" y2="${B}" stroke="#736f68" stroke-dasharray="3 3" visibility="hidden"/>
+    <circle id="exp-dot-a" cx="0" cy="0" r="5.5" fill="#1d6f42" stroke="#ffffff" stroke-width="2" visibility="hidden"/>
+    <circle id="exp-dot-b" cx="0" cy="0" r="5.5" fill="#1e5aa8" stroke="#ffffff" stroke-width="2" visibility="hidden"/>
     ${xTicks}
   </svg>`;
 
@@ -331,66 +427,10 @@ function renderExplorer() {
       dB.setAttribute("visibility", "visible");
     } else dB.setAttribute("visibility", "hidden");
 
-    readout.innerHTML = `<span>${esc(dateLabel(row.date))}</span><span style="color:#059669">${esc(specA.label)}: ${numeric(vA) ? esc(specA.fmt(vA)) : "—"}</span><span style="color:#0284c7">${esc(specB.label)}: ${numeric(vB) ? esc(specB.fmt(vB)) : "—"}</span>`;
+    readout.innerHTML = `<span>${esc(dateLabel(row.date))}</span><span style="color:#1d6f42">${esc(specA.label)}: ${numeric(vA) ? esc(specA.fmt(vA)) : "—"}</span><span style="color:#1e5aa8">${esc(specB.label)}: ${numeric(vB) ? esc(specB.fmt(vB)) : "—"}</span>`;
   };
   svg.addEventListener("pointermove", (e) => inspect(e.clientX));
   svg.addEventListener("pointerdown", (e) => inspect(e.clientX));
-}
-
-function renderRhythm() {
-  const wp = payload?.weekday_patterns;
-  if (!wp) return;
-  $("rhythm-sub").textContent =
-    `Averages by weekday across the last ${wp.window_days} days · Spot recurring dips or peak load days`;
-  document.querySelectorAll("[data-rhythm]").forEach((btn) => {
-    btn.setAttribute("aria-pressed", String(btn.dataset.rhythm === rhythmKey));
-  });
-
-  const cfg = {
-    sleep_h: { fmt: (v) => fmtHours(v), higherGood: true, countKey: "sleep_n" },
-    stress: { fmt: (v) => `${num(v)}/100`, higherGood: false, countKey: "stress_n" },
-    readiness: { fmt: (v) => `${num(v)}/100`, higherGood: true, countKey: "readiness_n" },
-    steps: { fmt: (v) => num(v), higherGood: true, countKey: "steps_n" },
-    load_avg: { fmt: (v) => `${num(v)}`, higherGood: null, countKey: "sessions" },
-  }[rhythmKey];
-
-  const vals = wp.days.map((d) => d[rhythmKey]).filter(numeric);
-  const minV = vals.length ? Math.min(...vals) : 0;
-  const maxV = vals.length ? Math.max(...vals) : 1;
-
-  let bestVal = null,
-    worstVal = null;
-  if (vals.length >= 3 && maxV > minV) {
-    bestVal = cfg.higherGood === false ? minV : maxV;
-    worstVal = cfg.higherGood === false ? maxV : minV;
-  }
-
-  $("rhythm-grid").innerHTML = wp.days
-    .map((d) => {
-      const v = d[rhythmKey];
-      const pct = numeric(v)
-        ? Math.max(12, ((v - minV * 0.7) / Math.max(1e-6, maxV - minV * 0.7)) * 100)
-        : 0;
-      const cls =
-        cfg.higherGood === null || !numeric(v)
-          ? ""
-          : v === bestVal
-            ? "best"
-            : v === worstVal
-              ? "worst"
-              : "";
-      const meta =
-        rhythmKey === "load_avg"
-          ? `${d.sessions} session${d.sessions === 1 ? "" : "s"}`
-          : `${d[cfg.countKey] || 0} days`;
-      return `<div class="rhythm-cell ${cls}">
-        <span class="rhythm-day">${esc(d.label)}</span>
-        <strong class="rhythm-val">${numeric(v) ? esc(cfg.fmt(v)) : "—"}</strong>
-        <div class="rhythm-bar"><i style="width:${pct.toFixed(1)}%"></i></div>
-        <span class="rhythm-meta">${esc(meta)}</span>
-      </div>`;
-    })
-    .join("");
 }
 
 function renderLoadAndMix() {
@@ -399,9 +439,8 @@ function renderLoadAndMix() {
   const daily = act.daily || [];
 
   $("load-summary-line").textContent =
-    `${act.sessions} recorded sessions across ${act.active_days}/${act.period} active days · ${num(act.total_minutes)} min total${numeric(act.total_load) ? " · " + num(act.total_load) + " Garmin load" : ""}`;
+    `${act.sessions} sessions across ${act.active_days} of ${act.period} days · ${num(act.total_minutes)} min${numeric(act.total_load) ? " · " + num(act.total_load) + " Garmin load" : ""}`;
 
-  // Daily load bar + acute load overlay SVG
   const loads = daily.map((d) => d.load).filter(numeric);
   const acutes = daily.map((d) => d.acute_load).filter(numeric);
 
@@ -410,15 +449,15 @@ function renderLoadAndMix() {
       '<p class="empty">No recorded training load in this window.</p>';
   } else {
     const W = 560,
-      H = 210,
-      L = 42,
+      H = 220,
+      L = 44,
       R = 540,
       T = 20,
-      B = 172;
+      B = 180;
     const maxLoad = Math.max(10, ...loads) * 1.15;
     const maxAcute = Math.max(10, ...acutes) * 1.12;
     const stepW = (R - L) / Math.max(1, daily.length);
-    const barW = Math.max(2.5, Math.min(18, stepW * 0.62));
+    const barW = Math.max(3, Math.min(20, stepW * 0.62));
     const X = (i) => L + (i + 0.5) * stepW;
     const YL = (v) => B - (v / maxLoad) * (B - T);
     const YA = (v) => B - (v / maxAcute) * (B - T);
@@ -429,7 +468,7 @@ function renderLoadAndMix() {
     daily.forEach((d, i) => {
       if (numeric(d.load)) {
         const y = YL(d.load);
-        bars += `<rect x="${(X(i) - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(2, B - y).toFixed(1)}" rx="3" fill="rgba(2,132,199,0.58)"/>`;
+        bars += `<rect x="${(X(i) - barW / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(2, B - y).toFixed(1)}" rx="3" fill="#93c5fd"/>`;
       }
       if (numeric(d.acute_load)) {
         acutePath += `${prev ? "L" : "M"}${X(i).toFixed(1)} ${YA(d.acute_load).toFixed(1)}`;
@@ -449,15 +488,15 @@ function renderLoadAndMix() {
       .join("");
 
     $("load-chart").innerHTML = `<svg id="load-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily exercise load and acute load trend">
-      <path d="M${L} ${T}H${R}M${L} ${(T + B) / 2}H${R}M${L} ${B}H${R}" stroke="rgba(15,23,42,0.08)"/>
+      <path d="M${L} ${T}H${R}M${L} ${(T + B) / 2}H${R}M${L} ${B}H${R}" stroke="#e7e5e0"/>
       <text x="${L - 6}" y="${T + 4}" text-anchor="end">${num(maxLoad)}</text>
       <text x="${L - 6}" y="${B + 4}" text-anchor="end">0</text>
       ${bars}
-      ${acutePath ? `<path d="${acutePath}" fill="none" stroke="#059669" stroke-width="2.4" stroke-linecap="round"/>` : ""}
-      <line id="load-cross" x1="0" y1="${T}" x2="0" y2="${B}" stroke="rgba(15,23,42,0.35)" stroke-dasharray="3 3" visibility="hidden"/>
+      ${acutePath ? `<path d="${acutePath}" fill="none" stroke="#1d6f42" stroke-width="2.4" stroke-linecap="round"/>` : ""}
+      <line id="load-cross" x1="0" y1="${T}" x2="0" y2="${B}" stroke="#736f68" stroke-dasharray="3 3" visibility="hidden"/>
       ${ticks}
     </svg>
-    <p class="stamp" style="margin-top:4px"><span style="color:#0284c7">■</span> Daily exercise load · <span style="color:#059669">—</span> Garmin acute load</p>`;
+    <p class="stamp" style="margin-top:6px"><span style="color:#1e5aa8">■</span> Daily exercise load · <span style="color:#1d6f42">—</span> Garmin acute load</p>`;
 
     const lsvg = $("load-svg");
     const lread = $("load-readout");
@@ -474,17 +513,16 @@ function renderLoadAndMix() {
       cross.setAttribute("x1", X(idx).toFixed(1));
       cross.setAttribute("x2", X(idx).toFixed(1));
       cross.setAttribute("visibility", "visible");
-      lread.textContent = `${dateLabel(d.date)} · Load ${numeric(d.load) ? num(d.load) : "—"} · Acute ${numeric(d.acute_load) ? num(d.acute_load) : "—"} (${d.total} act.)`;
+      lread.textContent = `${dateLabel(d.date)} · Load ${numeric(d.load) ? num(d.load) : "—"} · Acute ${numeric(d.acute_load) ? num(d.acute_load) : "—"}`;
     };
     lsvg.addEventListener("pointermove", (e) => inspectLoad(e.clientX));
     lsvg.addEventListener("pointerdown", (e) => inspectLoad(e.clientX));
   }
 
-  // Native Load Focus target bands
   const lf = act.load_focus;
   if (lf?.bands?.length) {
-    const colors = ["#0284c7", "#d97706", "#7c3aed"];
-    $("load-focus-box").innerHTML = `<p class="eyebrow">GARMIN 4-WEEK LOAD FOCUS · ${esc(dateLabel(lf.date))}</p>${lf.bands
+    const colors = ["#1e5aa8", "#b45309", "#4f46e5"];
+    $("load-focus-box").innerHTML = `<p class="kicker">Garmin 4-week load focus (${esc(dateLabel(lf.date))})</p>${lf.bands
       .map((b, i) => {
         const cap = Math.max(1, b.value || 0, b.max || 0) * 1.2;
         const valW = Math.min(100, ((b.value || 0) / cap) * 100);
@@ -496,14 +534,14 @@ function renderLoadAndMix() {
         const state =
           numeric(b.min) && numeric(b.max)
             ? b.value < b.min
-              ? `<span class="pill pill-action">-${Math.round(b.min - b.value)} below</span>`
+              ? `<span class="tag tag-action">${Math.round(b.min - b.value)} below target</span>`
               : b.value > b.max
-                ? `<span class="pill pill-caution">+${Math.round(b.value - b.max)} above</span>`
-                : `<span class="pill pill-positive">In target</span>`
+                ? `<span class="tag tag-caution">${Math.round(b.value - b.max)} above target</span>`
+                : `<span class="tag tag-positive">In target</span>`
             : "";
         return `<div class="lf-row">
           <div class="lf-head">
-            <span><strong>${esc(b.label)}</strong> · ${num(b.value)} <small class="muted">(target ${num(b.min)}–${num(b.max)})</small></span>
+            <span><strong>${esc(b.label)}</strong> · ${num(b.value)} <span class="muted">(target ${num(b.min)}–${num(b.max)})</span></span>
             ${state}
           </div>
           <div class="lf-track">
@@ -518,10 +556,9 @@ function renderLoadAndMix() {
       '<p class="stamp">Garmin 4-week Load Focus bands not stored yet.</p>';
   }
 
-  // Sport mix breakdown
   const mix = act.breakdown || [];
   $("mix-summary-line").textContent =
-    `${act.rated_sessions}/${act.sessions} sessions rated with subjective effort`;
+    `${act.rated_sessions} of ${act.sessions} sessions rated with subjective effort.`;
   if (!mix.length) {
     $("sport-mix").innerHTML =
       '<p class="empty">No activities recorded in this window.</p>';
@@ -541,15 +578,14 @@ function renderLoadAndMix() {
       .join("");
   }
 
-  // Recent sessions list
   const recent = (payload?.recent_activities || []).slice(0, 6);
   $("recent-list").innerHTML = recent.length
     ? recent
         .map((a) => {
           const fb = a.feedback;
           const badge = numeric(fb?.rpe)
-            ? `<span class="pill pill-cyan">RPE ${num(fb.rpe, 1)}</span>`
-            : `<button type="button" class="btn-ghost" data-rate-id="${esc(a.activity_id)}" style="padding:4px 9px;font-size:11px">Rate</button>`;
+            ? `<span class="tag tag-cobalt">RPE ${num(fb.rpe, 1)}</span>`
+            : `<button type="button" class="btn-ghost" data-rate-id="${esc(a.activity_id)}">Rate</button>`;
           return `<div class="recent-item">
             <div>
               <a href="/activity?id=${encodeURIComponent(a.activity_id)}">${esc(a.name || String(a.type || "Activity").replaceAll("_", " "))}</a>
@@ -589,26 +625,9 @@ function populateFeedbackFields() {
   form.notes.value = fb.notes || "";
 }
 
-function renderTerrain() {
-  const stage = $("terrain-3d-stage");
-  if (!stage || !window.Cirqa3D || !payload?.series?.length) return;
-  terrainCtrl = window.Cirqa3D.mountInsightsTerrain(
-    stage,
-    payload.series,
-    (info) => {
-      const el = $("terrain-readout");
-      if (el && info) {
-        el.textContent = `${dateLabel(info.date)} · ${info.metric}: ${info.formatted}`;
-      }
-    },
-  );
-}
-
-window.addEventListener("cirqa3d-ready", () => renderTerrain());
-
 async function load() {
   $("error").hidden = true;
-  $("status").textContent = `Loading ${period}-day insights…`;
+  $("status").textContent = `Loading ${period}-day review…`;
   document.querySelectorAll("[data-period]").forEach((b) => {
     b.setAttribute("aria-pressed", String(Number(b.dataset.period) === period));
   });
@@ -616,29 +635,20 @@ async function load() {
     payload = await api(`/api/insights?period=${period}`);
     $("status").textContent = "";
     $("insights-content").hidden = false;
-    $("review-date").textContent = `REVIEW WINDOW · AS OF ${dateLabel(payload.today).toUpperCase()}`;
+    $("review-date").textContent = `As of ${dateLabel(payload.today)}`;
+    renderRhythm();
     renderCards();
-    renderTerrain();
     renderScorecard();
     renderExplorer();
-    renderRhythm();
     renderLoadAndMix();
   } catch (err) {
     $("status").textContent = "";
     $("error").hidden = false;
-    $("error").textContent = `Unable to load insights: ${err.message}`;
+    $("error").textContent = `Unable to load patterns: ${err.message}`;
   }
 }
 
 document.addEventListener("click", (e) => {
-  const camBtn = e.target.closest("[data-cam]");
-  if (camBtn) {
-    document.querySelectorAll("[data-cam]").forEach((b) => {
-      b.setAttribute("aria-pressed", String(b === camBtn));
-    });
-    terrainCtrl?.setView(camBtn.dataset.cam);
-    return;
-  }
   const pBtn = e.target.closest("[data-period]");
   if (pBtn) {
     period = Number(pBtn.dataset.period);

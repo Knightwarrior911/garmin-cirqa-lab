@@ -6,8 +6,8 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
-    <title>CIRQA · Overview</title>
-    <meta name="theme-color" content="#f4f6f9" />
+    <title>CIRQA · Today</title>
+    <meta name="theme-color" content="#faf9f6" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="CIRQA" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -15,36 +15,27 @@
     <link rel="stylesheet" href="/theme.css" />
     <link rel="stylesheet" href="/watch.css" />
     <script src="/pwa.js" defer></script>
-    <script type="module" src="/viz3d.js"></script>
     <script src="/watch.js" defer></script>
   </head>
   <body>
     <div class="shell">
       <header class="topbar">
         <a class="brand" href="/">
-          <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24">
-              <path d="M12 3a9 9 0 1 0 9 9M12 7v5l3.5 2M19 3v4h4" />
-            </svg>
-          </span>
-          <span class="brand-text">
-            CIRQA<span>GARMIN BIOMETRIC DISPLAY</span>
-          </span>
+          <span class="brand-name">CIRQA</span>
+          <span class="brand-sub">Garmin Journal</span>
         </a>
         <nav class="app-nav" aria-label="Main navigation">
           <a href="/" aria-current="page">
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                d="M12 3a9 9 0 1 0 9 9 9 9 0 0 0-9-9Zm0 4v5l3 2"
-              />
+              <path d="M12 3a9 9 0 1 0 9 9 9 9 0 0 0-9-9Zm0 4v5l3 2" />
             </svg>
-            Overview
+            Today
           </a>
           <a href="/insights">
             <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3 17l5-5 4 3 7-9m-4 0h4v4M3 21h18" />
+              <path d="M4 18V9m5 9V5m5 13v-6m5 6V3" />
             </svg>
-            Insights
+            Patterns
           </a>
           <a href="/activities">
             <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -62,46 +53,45 @@
           >
             Customize
           </button>
-          <button id="refresh" class="btn" type="button">Sync now</button>
+          <button id="refresh" class="btn" type="button">Sync</button>
         </div>
       </header>
-      <div class="sync-line">
-        <span id="syncDot" class="sync-dot" aria-hidden="true"></span>
-        <span id="syncStatus" role="status">Checking saved readings…</span>
-      </div>
+
       <div id="error" class="error" role="alert" hidden></div>
       <main id="content"><p class="empty">Loading your readings…</p></main>
+
       <footer>
-        Native Garmin measurements · Individual recording dates and personal
-        rolling baselines shown · Missing values stay missing, never zero.
+        <span id="syncStatus" role="status">Checking saved readings…</span> ·
+        Native Garmin measurements with personal rolling baselines · Missing
+        days stay missing, never zero.
       </footer>
     </div>
 
     <dialog id="custom-dialog" aria-labelledby="custom-title">
       <div class="dialog-head">
         <div>
-          <p class="eyebrow">CUSTOMIZE OVERVIEW</p>
-          <h2 id="custom-title">Your watch display</h2>
+          <p class="kicker">Layout preferences</p>
+          <h2 id="custom-title">Customize Today</h2>
         </div>
         <button
           type="button"
           id="custom-close"
-          aria-label="Close watch settings"
+          aria-label="Close layout settings"
         >
           ×
         </button>
       </div>
       <p class="muted">
-        Choose the four metrics featured on your Today card, and pin or reorder
-        your glances. Only layout preferences are stored in this browser.
+        Choose the four headline metrics at the top of Today, and pick which
+        metrics appear in your secondary list. Stored only in this browser.
       </p>
       <form id="custom-form">
         <fieldset>
-          <legend>Today card metrics</legend>
+          <legend>Top four metrics</legend>
           <div id="face-fields" class="face-fields"></div>
         </fieldset>
         <fieldset>
-          <legend>Glances</legend>
+          <legend>Secondary metrics list</legend>
           <div id="glance-settings"></div>
         </fieldset>
         <p id="custom-message" role="status"></p>
