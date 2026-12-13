@@ -124,6 +124,7 @@ Required production environment variables:
 | `CIRQA_SESSION_SECRET` | Independent random signing secret, at least 32 characters |
 | `CRON_SECRET` | Independent random bearer secret for the daily cron |
 | `CIRQA_TIMEZONE` | Garmin day boundary, normally `Asia/Kolkata` |
+| `CIRQA_PARTNER_TOKEN` | Optional. Random bearer token (32+ characters) for the Lift workout app's heart-rate reads; the same value is set on the Lift project |
 
 Keep an administrative copy of the storage token in ignored `.env.cloud`. Initialize history **once**, before opening the deployment:
 
@@ -138,6 +139,8 @@ If Garmin requires a new login, run `py -3 login.py`, then `py -3 scripts/cloud_
 Open the production URL in iPhone Safari, enter the **dashboard owner access code** (not the Garmin password), then Share → **Add to Home Screen** → Add. The manifest uses standalone display and same-origin PNG icons. There is no offline health-data cache or service worker. **Sign out** clears the owner session.
 
 All health APIs require the signed owner cookie. Mutating requests require an exact allowed origin and the dashboard request header. The cron uses its separate bearer secret. Preview deployments must not receive production storage or owner secrets. `.vercelignore` and function exclusions keep local databases, tokens, `.env` files and backups out of deployment bundles.
+
+`GET /api/heart-rate?start=…&end=…&refresh=1` serves the owner's Lift workout app (server to server, `Authorization: Bearer <CIRQA_PARTNER_TOKEN>`). It returns heart-rate readings for a window of up to 6 hours: the per-second stream of an overlapping Garmin activity when its detail is cached, otherwise the all-day 2-minute samples, plus the owner's Garmin zone boundaries. With `refresh=1` it syncs Garmin first when the last sync started before the window ended (the normal 30-minute cooldown applies) and fetches the overlapping activity's detail if missing. Lift never holds Garmin tokens.
 
 ## Development and diagnostics
 

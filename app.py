@@ -12,6 +12,7 @@ from flask import Flask, jsonify, redirect, render_template_string, request, sen
 from werkzeug.exceptions import HTTPException
 
 import cloud_state
+import heart_rate
 import insights
 import store
 import training
@@ -87,6 +88,13 @@ def protect():
         expected = os.environ.get("CRON_SECRET", "")
         actual = request.headers.get("Authorization", "")
         if not expected or not hmac.compare_digest(actual, "Bearer " + expected):
+            return jsonify(ok=False, error="Unauthorized."), 401
+        return None
+    if request.path == "/api/heart-rate":
+        # Server-to-server read for the owner's Lift app; its own long random token, never the owner code.
+        expected = os.environ.get("CIRQA_PARTNER_TOKEN", "")
+        actual = request.headers.get("Authorization", "")
+        if len(expected) < 32 or not hmac.compare_digest(actual, "Bearer " + expected):
             return jsonify(ok=False, error="Unauthorized."), 401
         return None
     if request.method == "POST":
@@ -288,6 +296,35 @@ def activity_fetch(aid):
     with cloud_state.open_snapshot(state) as (conn, _):
         result = cloud_state.detail_response(conn, state, aid)
         return jsonify(result or {"ok": False, "error": "Activity not found"}), 200 if result else 404
+
+
+@app.get("/api/heart-rate")
+def heart_rate_window():
+    """Heart-rate readings between start and end (ISO with offset). refresh=1 syncs Garmin first when the
+    last sync started before the window ended (cooldown permitting) and fetches the overlapping activity's
+    detail when it is not cached yet."""
+    try:
+        start = heart_rate.utc(request.args["start"])
+        end = heart_rate.utc(request.args["end"])
+    except (KeyError, ValueError):
+        return jsonify(ok=False, error="Give start and end as ISO date-times."), 400
+    if not timedelta(0) < end - start <= timedelta(hours=6):
+        return jsonify(ok=False, error="The window must be between 0 and 6 hours."), 400
+    try:
+        tz = ZoneInfo(os.environ.get("CIRQA_TIMEZONE", "Asia/Kolkata"))
+    except (ZoneInfoNotFoundError, ValueError):
+        tz = ZoneInfo("UTC")
+    refresh = request.args.get("refresh") == "1"
+    state, _ = cloud_state.load_state()
+    if refresh and state.get("sync", {}).get("last_attempt", 0) < end.timestamp():
+        state = cloud_state.run_job("sync")
+    with cloud_state.open_snapshot(state) as (conn, _):
+        result = heart_rate.window(conn, start, end, tz)
+    if refresh and result["needs_detail"]:
+        state = cloud_state.run_job("activity", result["activity"]["id"])
+        with cloud_state.open_snapshot(state) as (conn, _):
+            result = heart_rate.window(conn, start, end, tz)
+    return jsonify(ok=True, **result, sync=cloud_state.sync_status(state))
 
 
 @app.get("/api/cron")
